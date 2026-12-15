@@ -1,6 +1,6 @@
 # dotfiles
 
-last verified: 2026-11-20
+last verified: 2026-12-15
 
 ## purpose
 
@@ -21,7 +21,7 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 - on ubuntu, `programs/ubuntu/voice-e2e-packages.sh` runs `~/ai-brain-discord/skills/testing-voice-call-end-to-end/host-packages.sh` by path each run, so the voice-e2e apt packages return after a root disk reset. it skips when ai-brain-discord is not cloned and fails when the repo exists but the script moved; rename both together
 - on mac, `programs/mac/gui-path.sh` installs the `dev.ayu.gui-path` login agent, which runs `configs/gui-path/publish.bash` at login to publish the login shell `PATH` to launchd for gui apps such as t3 code
 - `scripts/` holds operator scripts that a human runs by hand; `install.sh` never runs them
-- the per-minute cron `updaters/update-repos.sh` fast-forwards the managed repositories
+- the per-minute cron runs `updaters/all.sh`. it runs `updaters/update-repos.sh`, which fast-forwards the managed repositories, and then `ai-brain ledger sync --if-due`, which pushes this machine's ledger files to the `ledger` branch of ai-brain. the sync uses the network, skips itself when its last attempt is less than one hour old, and is not part of `dependencies/post-update.bash`. `all.sh` skips it when `~/.local/bin/ai-brain` is missing or has no `ledger` command, and writes a failure of it to the cron log about one time each hour. when `all.sh` cannot write its report stamp (`ledger-failure-report.stamp` in `logs/updater-state/`), it calls the sync only in the run of minute 00
 - after any run in which the set of repository heads differs from the last successful run, the cron runs `dependencies/post-update.bash`. the hook runs `dependencies/ai-brain-cli.bash build` to rebuild `~/.local/bin/ai-brain` when `~/ai-brain/tools/cli` changed, then `dependencies/reconcile-opencode-links.bash` (config, plugins, lib), `dependencies/reconcile-pi-links.bash` (pi settings, models, extensions), `ai-brain generate` (OpenCode 2 only, renders OpenCode agents, both harnesses' skills, and pi's `AGENTS.md`, and owns their generated links), `ai-brain secrets sync`, and `dependencies/reconcile-claude-api-key-helper.bash`, which keeps the claude `apiKeyHelper` in `~/.claude/settings.json` only while `ai-brain secrets provider-mode claudeAgent` prints `api-key`, because the helper outranks a claude subscription login
 - the hook's `generate` rewrites tracked `opencode.jsonc` tier pins when they disagree with `tiers.json`, so commit `opencode.jsonc` together with any `tiers.json` change (`ai-brain check` catches a stale pin before commit)
 - anything the updater must apply after a pull belongs in `dependencies/post-update.bash`; keep it idempotent, sudo-free, and offline. the one exception is the cli rebuild, which tries an offline build first and retries online when the offline build fails. the cron build skips a failed source hash for up to 6 hours or until the source changes, but `ai-brain-cli.bash ensure` always retries
@@ -46,6 +46,7 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 - run `bash -n` or `zsh -n` for every changed shell script
 - run targeted scripts under `programs/tests/` when the affected installer has coverage
 - run `updaters/tests/update-repos.test.sh` when the updater changes
+- run `bash updaters/tests/all.test.sh` when `updaters/all.sh` changes
 
 ## boundaries
 
