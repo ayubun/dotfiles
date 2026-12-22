@@ -1,10 +1,11 @@
 #!/bin/bash
 
 main() {
-  local script_dir ai_brain stamp minute status probe sync_status output
+  local script_dir ai_brain stamp cap_stamp minute status probe sync_status cap_status output
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   ai_brain="$HOME/.local/bin/ai-brain"
   stamp="${REPO_UPDATER_STATE_ROOT:-$HOME/dotfiles/logs/updater-state}/ledger-failure-report.stamp"
+  cap_stamp="${REPO_UPDATER_STATE_ROOT:-$HOME/dotfiles/logs/updater-state}/cap-import-failure-report.stamp"
   minute="$(date +%M)"
 
   bash "$script_dir/update-repos.sh"
@@ -33,6 +34,30 @@ main() {
     2) ;;
     *)
       report_ledger_failure "$stamp" "ai-brain cannot run (exit $probe)"
+      return 1
+      ;;
+  esac
+  # Without a usable stamp, only the cron run of minute 00 does the cap import, and it reports each failure.
+  if ! stamp_is_usable "$cap_stamp"; then
+    [[ "$minute" == 00 ]] || return "$status"
+    cap_stamp=""
+  fi
+  { "$ai_brain" cap --help; } >/dev/null 2>&1
+  probe=$?
+  case "$probe" in
+    0)
+      output="$("$ai_brain" cap import --if-due 2>&1)"
+      cap_status=$?
+      if [[ "$cap_status" -ne 0 ]]; then
+        report_ledger_failure "$cap_stamp" "cap import failed (exit $cap_status)${output:+: $output}"
+        return 1
+      fi
+      [[ -z "$output" ]] || print_with_time "$output"
+      ;;
+    # An older ai-brain binary exits with 2 for the unknown cap command.
+    2) ;;
+    *)
+      report_ledger_failure "$cap_stamp" "ai-brain cap cannot run (exit $probe)"
       return 1
       ;;
   esac

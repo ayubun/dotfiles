@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Usage: all.test.sh [path of an ai-brain binary that has the ledger command]
+# Usage: all.test.sh [path of an ai-brain binary that has the ledger command, with or without the cap command]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +12,17 @@ TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/updater-all-test.XXXXXX")"
 trap 'chmod -R u+w "$TEST_ROOT" 2>/dev/null || true; rm -rf "$TEST_ROOT"' EXIT
 
 STAMP="ledger-failure-report.stamp"
+CAP_STAMP="cap-import-failure-report.stamp"
 UPDATE_ONLY="update-repos,"
 PROBE_ONLY="${UPDATE_ONLY}ai-brain ledger --help,"
 PROBE_AND_SYNC="${PROBE_ONLY}ai-brain ledger sync --if-due,"
+CAP_PROBE="ai-brain cap --help,"
+CAP_PROBE_AND_IMPORT="${CAP_PROBE}ai-brain cap import --if-due,"
+IMPORTED="cap import: projects=0 imported=1 syncs=0"
+IMPORT_ERROR="Error: t3 request failed: no server
+  cause: no network"
+IMPORT_REPORT="<time> cap import failed (exit 1): Error: t3 request failed: no server
+<time>   cause: no network"
 PUSHED="ledger: pushed abc1234 for test"
 COST_WARNING="ledger: cost rows skipped: the pi sessions cannot be read"
 SYNC_ERROR="Error: ledger: could not fetch ledger
@@ -67,7 +75,7 @@ exit $2
 EOF
 }
 
-write_ai_brain() {
+write_ai_brain_with_cap() {
   {
     cat <<EOF
 #!/bin/bash
@@ -75,6 +83,19 @@ echo "ai-brain \$*" >>"$1/calls"
 EOF
     cat
   } | write_program "$1/home/.local/bin/ai-brain"
+}
+
+# A binary from before the cap command, so the cases of the ledger step do not change.
+write_ai_brain() {
+  {
+    cat <<'EOF'
+if [[ "$1" == cap ]]; then
+  echo "error: unrecognized subcommand 'cap'" >&2
+  exit 2
+fi
+EOF
+    cat
+  } | write_ai_brain_with_cap "$1"
 }
 
 set_ai_brain() {
@@ -126,6 +147,33 @@ EOF
 kill -KILL $$
 EOF
       ;;
+    cap-not-due) write_ai_brain_with_cap "$root" </dev/null ;;
+    cap-imported)
+      write_ai_brain_with_cap "$root" <<EOF
+[[ "\$2" == "--help" ]] && exit 0
+[[ "\$1" == cap ]] && echo "$IMPORTED"
+exit 0
+EOF
+      ;;
+    cap-fails)
+      write_ai_brain_with_cap "$root" <<EOF
+[[ "\$2" == "--help" || "\$1" != cap ]] && exit 0
+echo "$IMPORT_ERROR" >&2
+exit 1
+EOF
+      ;;
+    cap-killed)
+      write_ai_brain_with_cap "$root" <<'EOF'
+[[ "$1" == cap ]] && kill -KILL $$
+exit 0
+EOF
+      ;;
+    cap-killed-in-import)
+      write_ai_brain_with_cap "$root" <<'EOF'
+[[ "$2" == "--help" || "$1" != cap ]] && exit 0
+kill -KILL $$
+EOF
+      ;;
     *) fail "unknown kind of ai-brain: $kind" ;;
   esac
 }
@@ -161,7 +209,7 @@ test_ledger_step_needs_a_binary_with_the_ledger_command() {
 
   set_ai_brain "$root" older
   run_all "$root"
-  expect_run "older binary" 0 "" "$PROBE_ONLY"
+  expect_run "older binary" 0 "" "$PROBE_ONLY$CAP_PROBE"
 }
 
 test_sync_output_is_written_with_a_time() {
@@ -170,16 +218,16 @@ test_sync_output_is_written_with_a_time() {
 
   set_ai_brain "$root" not-due
   run_all "$root"
-  expect_run "sync not due" 0 "" "$PROBE_AND_SYNC"
+  expect_run "sync not due" 0 "" "$PROBE_AND_SYNC$CAP_PROBE"
 
   set_ai_brain "$root" pushed
   run_all "$root"
-  expect_run "sync pushed" 0 "<time> $PUSHED" "$PROBE_AND_SYNC"
+  expect_run "sync pushed" 0 "<time> $PUSHED" "$PROBE_AND_SYNC$CAP_PROBE"
 
   set_ai_brain "$root" pushed-with-cost-warning
   run_all "$root"
   expect_run "sync pushed with a cost warning" 0 "<time> $COST_WARNING
-<time> $PUSHED" "$PROBE_AND_SYNC"
+<time> $PUSHED" "$PROBE_AND_SYNC$CAP_PROBE"
 }
 
 test_repeating_sync_failure_is_reported_one_time_each_hour() {
@@ -260,7 +308,7 @@ test_update_repos_status_is_kept() {
 
   set_ai_brain "$root" pushed
   run_all "$root"
-  expect_run "update-repos fails, sync pushed" 3 "<time> $PUSHED" "$PROBE_AND_SYNC"
+  expect_run "update-repos fails, sync pushed" 3 "<time> $PUSHED" "$PROBE_AND_SYNC$CAP_PROBE"
 
   set_ai_brain "$root" fails
   run_all "$root"
@@ -296,7 +344,7 @@ test_without_a_usable_stamp_only_minute_00_does_the_ledger_step() {
   run_all "$root" 17
   expect_run "no state directory, sync would push, minute 17" 0 "" "$UPDATE_ONLY"
   run_all "$root" 00
-  expect_run "no state directory, sync pushed, minute 00" 0 "<time> $PUSHED" "$PROBE_AND_SYNC"
+  expect_run "no state directory, sync pushed, minute 00" 0 "<time> $PUSHED" "$PROBE_AND_SYNC$CAP_PROBE"
   set_update_repos "$root" 3
   run_all "$root" 17
   expect_run "no state directory, update-repos fails, minute 17" 3 "" "$UPDATE_ONLY"
@@ -314,6 +362,102 @@ test_without_a_usable_stamp_only_minute_00_does_the_ledger_step() {
   touch -t 202001010000 "$root/state/$STAMP"
   chmod 444 "$root/state/$STAMP"
   expect_ledger_step_only_at_minute_00 "read-only old stamp" "$root"
+}
+
+test_cap_import_runs_after_the_ledger_step() {
+  local root
+  root="$(new_fixture cap-import)"
+
+  set_ai_brain "$root" cap-not-due
+  run_all "$root"
+  expect_run "import not due" 0 "" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  set_ai_brain "$root" cap-imported
+  run_all "$root"
+  expect_run "import done" 0 "<time> $IMPORTED" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  set_update_repos "$root" 3
+  run_all "$root"
+  expect_run "update-repos fails, import done" 3 "<time> $IMPORTED" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  set_ai_brain "$root" fails
+  run_all "$root"
+  expect_run "sync fails, no import" 1 "$SYNC_REPORT" "$PROBE_AND_SYNC"
+}
+
+test_repeating_cap_import_failure_is_reported_one_time_each_hour() {
+  local root
+  root="$(new_fixture cap-import-fails)"
+  set_ai_brain "$root" cap-fails
+
+  run_all "$root"
+  expect_run "first import failure" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+  [[ -n "$(find "$root/state/$STAMP" -mmin +60)" ]] || fail "an import report must not update the stamp of the ledger step"
+  run_all "$root"
+  expect_run "second import failure in the hour" 1 "" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  set_age_in_minutes "$root/state/$CAP_STAMP" 55
+  run_all "$root"
+  expect_run "import failure 55 minutes after a report" 1 "" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  set_age_in_minutes "$root/state/$CAP_STAMP" 65
+  run_all "$root"
+  expect_run "import failure 65 minutes after a report" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+}
+
+test_killed_cap_command_is_reported_with_its_exit_status() {
+  local root
+  root="$(new_fixture cap-killed)"
+
+  set_ai_brain "$root" cap-killed
+  run_all "$root"
+  expect_run "killed cap probe" 1 "<time> ai-brain cap cannot run (exit 137)" "$PROBE_AND_SYNC$CAP_PROBE"
+  run_all "$root"
+  expect_run "killed cap probe, second run in the hour" 1 "" "$PROBE_AND_SYNC$CAP_PROBE"
+
+  root="$(new_fixture cap-killed-in-import)"
+  set_ai_brain "$root" cap-killed-in-import
+  run_all "$root"
+  expect_run "killed import" 1 "<time> cap import failed (exit 137)" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+}
+
+# The stamp of the ledger step is usable here, so the ledger step runs in each minute.
+expect_cap_import_only_at_minute_00() {
+  local label="$1" root="$2"
+  set_ai_brain "$root" cap-fails
+
+  run_all "$root" 17
+  expect_run "$label, minute 17" 0 "" "$PROBE_AND_SYNC"
+  run_all "$root" 00
+  expect_run "$label, minute 00" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+  run_all "$root" 00
+  expect_run "$label, minute 00 of the next hour" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+  run_all "$root" 01
+  expect_run "$label, minute 01" 0 "" "$PROBE_AND_SYNC"
+}
+
+test_without_a_usable_stamp_only_minute_00_does_the_cap_import() {
+  local root
+  root="$(new_fixture cap-no-state-directory)"
+  rm -rf "$root/state"
+  set_ai_brain "$root" cap-fails
+
+  run_all "$root" 17
+  expect_run "no state directory, import fails, minute 17" 0 "" "$UPDATE_ONLY"
+  run_all "$root" 00
+  expect_run "no state directory, import fails, minute 00" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+  run_all "$root" 00
+  expect_run "no state directory, import fails, minute 00 of the next hour" 1 "$IMPORT_REPORT" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT"
+
+  root="$(new_fixture cap-read-only-recent-stamp)"
+  : >"$root/state/$CAP_STAMP"
+  chmod 444 "$root/state/$CAP_STAMP"
+  expect_cap_import_only_at_minute_00 "read-only recent cap stamp" "$root"
+
+  root="$(new_fixture cap-read-only-old-stamp)"
+  touch -t 202001010000 "$root/state/$CAP_STAMP"
+  chmod 444 "$root/state/$CAP_STAMP"
+  expect_cap_import_only_at_minute_00 "read-only old cap stamp" "$root"
 }
 
 set_update_repos_that_ends_in_minute() {
@@ -400,6 +544,10 @@ test_stamp_is_in_the_state_directory_of_the_updater_by_default
 test_binary_that_cannot_run_is_reported_one_time_each_hour
 test_killed_sync_is_reported_with_its_exit_status
 test_update_repos_status_is_kept
+test_cap_import_runs_after_the_ledger_step
+test_repeating_cap_import_failure_is_reported_one_time_each_hour
+test_killed_cap_command_is_reported_with_its_exit_status
+test_without_a_usable_stamp_only_minute_00_does_the_cap_import
 test_without_a_usable_stamp_only_minute_00_does_the_ledger_step
 test_minute_of_the_run_is_read_before_update_repos_runs
 test_replaced_script_does_not_run_its_new_content
