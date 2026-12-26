@@ -1,6 +1,6 @@
 # dotfiles
 
-last verified: 2026-12-22
+last verified: 2026-12-26
 
 ## purpose
 
@@ -19,6 +19,7 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 - use a non-`.sh` extension for dependency helpers that must never match installer globs
 - on ubuntu, `programs/ubuntu/memwatch.sh` installs a root `memwatch.service` each boot (coder root disks reset on restart). it runs `configs/memwatch/memwatch.bash`, which writes per-boot memory samples, low-memory snapshots, and kernel, systemd, and coder agent journal lines to `~/.local/state/memwatch/` (older boots gzipped, 30 days, 300 MB cap)
 - on ubuntu, `programs/ubuntu/voice-e2e-packages.sh` runs `~/ai-brain-discord/skills/testing-voice-call-end-to-end/host-packages.sh` by path each run, so the voice-e2e apt packages return after a root disk reset. it skips when ai-brain-discord is not cloned and fails when the repo exists but the script moved; rename both together
+- on ubuntu, `programs/ubuntu/grype.sh` installs a pinned grype to `/usr/bin` for the `nimbus` scanner of `ayubun/izumi`, which runs it on tsuki. it pins the sha-256 of each archive, so change `VERSION` and both hashes together. it uses no shared function, so it also runs directly, outside `install.sh`, and it downloads the public archive with plain `curl`, so no github token goes on a command line
 - on mac, `programs/mac/gui-path.sh` installs the `dev.ayu.gui-path` login agent, which runs `configs/gui-path/publish.bash` at login to publish the login shell `PATH` to launchd for gui apps such as t3 code
 - `scripts/` holds operator scripts that a human runs by hand; `install.sh` never runs them
 - the per-minute cron runs `updaters/all.sh`. it runs `updaters/update-repos.sh`, which fast-forwards the managed repositories, and then `ai-brain ledger sync --if-due`, which pushes this machine's ledger files to the `ledger` branch of ai-brain. the sync uses the network, skips itself when its last attempt is less than one hour old, and is not part of `dependencies/post-update.bash`. `all.sh` skips it when `~/.local/bin/ai-brain` is missing or has no `ledger` command, and writes a failure of it to the cron log about one time each hour. when `all.sh` cannot write its report stamp (`ledger-failure-report.stamp` in `logs/updater-state/`), it calls the sync only in the run of minute 00
