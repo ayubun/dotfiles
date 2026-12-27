@@ -25,7 +25,7 @@ TMP_DIR=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$TMP_DIR"' EXIT
 trap 'exit 1' HUP INT TERM
 
-# the asset is public, so no github token goes on the curl command line (gh_download would put it there)
+# plain curl, because this script also runs without the shared functions, and the public asset needs no token
 curl -qfsSL --retry 3 --retry-delay 2 -o "$TMP_DIR/grype.tar.gz" \
     "https://github.com/anchore/grype/releases/download/v${VERSION}/grype_${VERSION}_linux_${ARCH}.tar.gz" || exit 1
 

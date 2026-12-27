@@ -142,7 +142,7 @@ get_arch() {
 }
 
 # resolve a github token from env or the gh cli, empty if none available
-# never echoed to logs; only captured into curl auth headers by callers
+# never echoed to logs; callers pass it to curl only through gh_curl_auth_config
 gh_token() {
     if [[ -n "${GITHUB_TOKEN:-}" ]]; then printf '%s' "${GITHUB_TOKEN}"; return 0; fi
     if [[ -n "${GH_TOKEN:-}" ]]; then printf '%s' "${GH_TOKEN}"; return 0; fi
@@ -153,6 +153,19 @@ gh_token() {
         gh auth token 2>/dev/null || true
     fi
 }
+
+# callers feed this to `curl -q -K -` on stdin, so the token is never a process argument
+gh_curl_auth_config() (
+    # the subshell keeps the token out of a bash -x trace and leaves the caller's trace setting alone
+    { set +x; } 2>/dev/null
+    token="$(gh_token)"
+    # a token with other characters could add curl options, so it is not used
+    if [[ "$token" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "$token"
+    elif [[ -n "$token" ]]; then
+        echo "gh_curl_auth_config: ignoring a malformed github token" >&2
+    fi
+)
 
 # echo the latest release version (no leading v) for owner/repo, or fail loudly
 # dodges the 60/hr unauth api limit: prefers authenticated gh, else the
@@ -169,10 +182,7 @@ gh_latest_version() {
         ver=$(gh api "repos/${repo}/releases/latest" --jq '.tag_name' 2>/dev/null) || ver=""
     fi
     if [[ -z "$ver" || "$ver" == "null" ]]; then
-        local token; token="$(gh_token)"
-        local -a auth=()
-        [[ -n "$token" ]] && auth=(-H "Authorization: Bearer ${token}")
-        ver=$(curl -fsSI "${auth[@]}" "https://github.com/${repo}/releases/latest" 2>/dev/null \
+        ver=$(curl -q -fsSI -K - "https://github.com/${repo}/releases/latest" <<<"$(gh_curl_auth_config)" 2>/dev/null \
                 | grep -i '^location:' | sed -E 's#.*/tag/v?([^[:space:]]+).*#\1#' | tr -d '\r')
     fi
     ver="${ver#v}"
@@ -191,12 +201,9 @@ gh_download() {
         echo "gh_download: usage: gh_download <url> <dest>" >&2
         return 2
     fi
-    local token; token="$(gh_token)"
-    local -a auth=()
     # curl strips this header on cross-host redirects (the release cdn), so it
     # only ever reaches api/github.com where it lifts the rate limit
-    [[ -n "$token" ]] && auth=(-H "Authorization: Bearer ${token}")
-    if ! curl -fsSL --retry 3 --retry-delay 2 "${auth[@]}" -o "$dest" "$url"; then
+    if ! curl -q -fsSL --retry 3 --retry-delay 2 -K - -o "$dest" "$url" <<<"$(gh_curl_auth_config)"; then
         echo "gh_download: failed to download ${url}" >&2
         return 1
     fi
@@ -219,6 +226,7 @@ export -f safer-add-apt-repository
 export -f safe_tput
 export -f get_arch
 export -f gh_token
+export -f gh_curl_auth_config
 export -f gh_latest_version
 export -f gh_download
 

@@ -15,6 +15,8 @@ cd "$TMP_DIR"
 # https://github.com/fullstorydev/grpcurl
 VERSION=1.9.4
 ARCH=$(get_arch)
+# the release names its arm archive arm64, and its intel archive x86_64
+[[ "$ARCH" == "aarch64" ]] && ARCH=arm64
 mkdir grpcurl  # Temp dir for this binary
 gh_download "https://github.com/fullstorydev/grpcurl/releases/download/v${VERSION}/grpcurl_${VERSION}_linux_${ARCH}.tar.gz" grpcurl.tar.gz || exit 1
 tar -xzf grpcurl.tar.gz -C grpcurl || exit 1

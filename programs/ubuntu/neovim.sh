@@ -12,6 +12,8 @@ fi
 cd "$TMP_DIR"
 
 ARCH=$(get_arch)
+# the release names its arm archive arm64, and its intel archive x86_64
+[[ "$ARCH" == "aarch64" ]] && ARCH=arm64
 rm -rf ./nvim-linux-${ARCH}.tar.gz
 
 gh_download "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${ARCH}.tar.gz" "nvim-linux-${ARCH}.tar.gz" || exit 1

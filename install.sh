@@ -165,6 +165,8 @@ source "$DOTFILES_FOLDER/dependencies/shared-functions.sh"
 # authenticate github calls for every installer (60/hr unauth -> 5000/hr) so
 # release lookups/downloads don't silently rate-limit. child scripts inherit
 # this via the environment; falls back to unauth + tag-redirects if absent
+# a bash -x run must not print the token, so tracing is off for this block
+_gh_trace=""; case "$-" in *x*) _gh_trace=1; { set +x; } 2>/dev/null ;; esac
 if [[ -z "${GH_TOKEN:-}" && -z "${GITHUB_TOKEN:-}" ]]; then
   _gh_tok="$(gh_token)"
   if [[ -n "$_gh_tok" ]]; then
@@ -175,6 +177,8 @@ if [[ -z "${GH_TOKEN:-}" && -z "${GITHUB_TOKEN:-}" ]]; then
   fi
   unset _gh_tok
 fi
+[[ -n "$_gh_trace" ]] && set -x
+unset _gh_trace
 
 # Function to run a script with proper error tracking and persistent logging
 # this will consume status codes and always return 0

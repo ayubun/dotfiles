@@ -14,6 +14,8 @@ cd "$TMP_DIR"
 
 LAZYGIT_VERSION=$(gh_latest_version jesseduffield/lazygit) || exit 1
 ARCH=$(get_arch)
+# the release names its arm archive arm64, and its intel archive x86_64
+[[ "$ARCH" == "aarch64" ]] && ARCH=arm64
 gh_download "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_${ARCH}.tar.gz" lazygit.tar.gz || exit 1
 tar xf lazygit.tar.gz lazygit || exit 1
 sudo install lazygit /usr/local/bin || exit 1
