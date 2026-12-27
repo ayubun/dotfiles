@@ -1,7 +1,8 @@
 return {
   {
     'mrcjkb/rustaceanvim',
-    version = '^5',
+    -- v9 needs nvim 0.12; v5 loads blink.cmp itself and breaks with newer blink
+    version = vim.fn.has("nvim-0.12") == 1 and '^9' or '^5',
     ft = { "rust" },
     -- init = function()
     --   -- Auto-install rust-analyzer component if missing
@@ -149,7 +150,9 @@ return {
     ft = { "markdown" },
   },
   -- this syncs neovim's env with the one that the user has
-  { "direnv/direnv.vim" },
+  { "direnv/direnv.vim", cond = vim.fn.executable("direnv") == 1 },
+  -- the rust extra is off (rustaceanvim), so its parser needs to be listed here
+  { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { "rust" } } },
   -- https://github.com/avifenesh/claucode.nvim
   -- {
   --   "avifenesh/claucode.nvim",
