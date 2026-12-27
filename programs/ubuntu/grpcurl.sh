@@ -13,7 +13,7 @@ fi
 cd "$TMP_DIR"
 
 # https://github.com/fullstorydev/grpcurl
-VERSION=1.8.7
+VERSION=1.9.4
 ARCH=$(get_arch)
 mkdir grpcurl  # Temp dir for this binary
 gh_download "https://github.com/fullstorydev/grpcurl/releases/download/v${VERSION}/grpcurl_${VERSION}_linux_${ARCH}.tar.gz" grpcurl.tar.gz || exit 1
