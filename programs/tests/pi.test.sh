@@ -281,6 +281,139 @@ test_install_loads_nvm_when_node_is_not_on_path() (
   assert_equal "$(<"$TEST_ROOT/nvm-output")" "1.5.4"
 )
 
+update_fixture() {
+  export HOME="$TEST_ROOT/update/$1" PI_PREFIX_ROOT="$TEST_ROOT/update/$1/pi"
+  LINK="$HOME/.local/bin/pi" STATE="$HOME/.local/state/ai-brain/pi-update.json" CLI="$HOME/.local/bin/ai-brain"
+  mkdir -p "$PI_PREFIX_ROOT" "$HOME/.local/bin" "$HOME/ai-brain/adapters/pi"
+  set_checks 0
+  install_pi 2.0.0 "$PI_PREFIX_ROOT" "$LINK"
+  git -C "$HOME/ai-brain" init -q
+  approve 2.1.0
+}
+
+approve() {
+  printf '%s\n' "$1" >"$HOME/ai-brain/adapters/pi/pi-version"
+  git -C "$HOME/ai-brain" add adapters
+  git -C "$HOME/ai-brain" -c user.name=t -c user.email=t@example.invalid commit -qm "approve $1"
+  git -C "$HOME/ai-brain" update-ref refs/remotes/origin/main HEAD
+}
+
+# The stub records which version is live while the candidate is checked.
+set_checks() {
+  printf '#!/bin/bash\n"%s" --version >"%s/live-during-check"\n[[ "$1 $2" == "check --pi" ]] && exit %s\nexit 0\n' "$LINK" "$HOME" "$1" >"$CLI"
+  chmod +x "$CLI"
+}
+
+run_update() { /bin/bash "$INSTALLER" --update; }
+
+test_update_switches_only_after_the_checks() (
+  update_fixture success
+  assert_equal "$(run_update)" "pi updated from 2.0.0 to 2.1.0"
+  assert_equal "$(<"$HOME/live-during-check")" "2.0.0"
+  assert_equal "$("$LINK" --version)" "2.1.0"
+  [[ "$(<"$STATE")" == '{"schema":1,"status":"ok","wanted":"2.1.0","installed":"2.1.0",'* ]] || fail "wrong success state"
+  local log
+  log="$(<"$NPM_LOG")"
+  assert_equal "$(run_update)" ""
+  approve 2.0.0
+  assert_equal "$(run_update)" "pi updated from 2.1.0 to 2.0.0"
+  assert_equal "$(<"$NPM_LOG")" "$log"
+  [[ ! -e "$LINK.new" && ! -L "$PI_PREFIX_ROOT/.candidate" ]] || fail "the update left a temporary link"
+)
+
+test_update_waits_for_the_adapter_of_the_approved_commit() (
+  update_fixture adapter
+  printf 'local edit\n' >"$HOME/ai-brain/adapters/pi/settings.json"
+  git -C "$HOME/ai-brain" add adapters
+  assert_equal "$(run_update)" ""
+  assert_equal "$("$LINK" --version)" "2.0.0"
+)
+
+test_update_drops_a_version_that_lost_its_approval() (
+  update_fixture superseded
+  local hash
+  hash="$(printf '2.0.0\n' | git -C "$HOME/ai-brain" hash-object -w --stdin)"
+  cat >"$CLI" <<EOS
+#!/bin/bash
+cd "$HOME/ai-brain" && git update-index --cacheinfo "100644,$hash,adapters/pi/pi-version" &&
+  git -c user.name=t -c user.email=t@example.invalid commit -qm revert && git update-ref refs/remotes/origin/main HEAD
+EOS
+  assert_equal "$(run_update)" ""
+  assert_equal "$("$LINK" --version)" "2.0.0"
+)
+
+test_manual_run_checks_before_it_switches() (
+  update_fixture manual
+  mkdir -p "$HOME/dotfiles/dependencies"
+  printf '#!/bin/bash\n' >"$HOME/dotfiles/dependencies/reconcile-pi-links.bash"
+  set_checks 1
+  if /bin/bash "$INSTALLER" >/dev/null 2>&1; then fail "a manual run ignored a failed check"; fi
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  set_checks 0
+  /bin/bash "$INSTALLER" >/dev/null
+  assert_equal "$("$LINK" --version)" "2.1.0"
+)
+
+test_failed_update_keeps_the_old_version_and_waits() (
+  update_fixture failure
+  set_checks 1
+  if run_update 2>"$TEST_ROOT/update-error"; then fail "a failed check passed"; fi
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  [[ "$(<"$TEST_ROOT/update-error")" == "pi update to 2.1.0 failed (checks failed); 2.0.0 stays in use;"* ]] || fail "wrong failure message"
+  [[ "$(<"$STATE")" == '{"schema":1,"status":"failed","wanted":"2.1.0","installed":"2.0.0","reason":"checks failed",'* ]] || fail "wrong failure state"
+  set_checks 0
+  assert_equal "$(run_update)" ""
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  touch -t 202001010000 "$STATE"
+  assert_equal "$(run_update)" "pi updated from 2.0.0 to 2.1.0"
+)
+
+test_update_ignores_unapproved_and_malformed_versions() (
+  update_fixture unapproved
+  approve 2.0.0
+  printf '9.9.9\n' >"$HOME/ai-brain/adapters/pi/pi-version"
+  assert_equal "$(run_update)" ""
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  approve ""
+  assert_equal "$(run_update)" ""
+  [[ "$(<"$NPM_LOG")" != *"@9.9.9"* && "$(<"$NPM_LOG")" != *"pi-coding-agent@"$'\n'* ]] || fail "an unapproved version was installed"
+)
+
+test_update_waits_for_another_install() (
+  update_fixture locked
+  run_locked "$PI_PREFIX_ROOT" /bin/bash -c "touch '$HOME/holding'; sleep 5" &
+  while [[ ! -e "$HOME/holding" ]]; do sleep 0.1; done
+  assert_equal "$(run_update)" ""
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  wait
+  assert_equal "$(run_update)" "pi updated from 2.0.0 to 2.1.0"
+)
+
+test_update_repairs_a_broken_install() (
+  update_fixture broken-same-version
+  approve 2.0.0
+  rm "$PI_PREFIX_ROOT/2.0.0/bin/pi"
+  set_checks 1
+  if run_update 2>/dev/null; then fail "a repaired install skipped the checks"; fi
+  assert_equal "$(run_update)" ""
+  [[ "$(<"$STATE")" == *'"status":"failed"'* ]] || fail "a failed repair was recorded as ok"
+  set_checks 0
+  touch -t 202001010000 "$STATE"
+  assert_equal "$(run_update)" "pi updated from 2.0.0 to 2.0.0"
+  assert_equal "$("$LINK" --version)" "2.0.0"
+  update_fixture broken
+  rm -rf "$PI_PREFIX_ROOT/2.0.0"
+  assert_equal "$(run_update)" "pi updated from a broken install to 2.1.0"
+  assert_equal "$("$LINK" --version)" "2.1.0"
+)
+
+test_update_ignores_a_pi_that_this_installer_does_not_own() (
+  update_fixture foreign
+  ln -sfn /usr/bin/true "$LINK"
+  assert_equal "$(run_update)" ""
+  assert_equal "$(readlink "$LINK")" /usr/bin/true
+)
+
 test_first_install_links_versioned_binary
 test_second_install_keeps_link_inode
 test_pin_change_keeps_old_prefix
@@ -306,4 +439,13 @@ test_refresh_recovers_missing_or_stale_node_sidecar
 test_existing_node_does_not_source_nvm
 test_missing_node_has_clear_error
 test_install_loads_nvm_when_node_is_not_on_path
-printf '25 tests passed\n'
+test_update_switches_only_after_the_checks
+test_update_waits_for_the_adapter_of_the_approved_commit
+test_update_drops_a_version_that_lost_its_approval
+test_manual_run_checks_before_it_switches
+test_failed_update_keeps_the_old_version_and_waits
+test_update_ignores_unapproved_and_malformed_versions
+test_update_waits_for_another_install
+test_update_repairs_a_broken_install
+test_update_ignores_a_pi_that_this_installer_does_not_own
+printf '34 tests passed\n'

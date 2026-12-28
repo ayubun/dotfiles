@@ -10,6 +10,8 @@ main() {
 
   bash "$script_dir/update-repos.sh"
   status=$?
+  output="$(bash "$script_dir/../programs/pi.sh" --update 2>&1 </dev/null)" || status=1
+  [[ -z "$output" ]] || print_with_time "$output"
 
   [[ -e "$ai_brain" || -L "$ai_brain" ]] || return "$status"
   # Without a usable stamp, only the cron run of minute 00 does the ledger step, and it reports each failure.

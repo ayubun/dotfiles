@@ -53,7 +53,8 @@ write_program() {
 new_fixture() {
   local root="$TEST_ROOT/$1"
 
-  mkdir -p "$root/updaters" "$root/home/.local/bin" "$root/state" "$root/bin"
+  mkdir -p "$root/updaters" "$root/programs" "$root/home/.local/bin" "$root/state" "$root/bin"
+  printf '#!/bin/bash\nexit 0\n' >"$root/programs/pi.sh"
   cp "$ALL_SH" "$root/updaters/all.sh"
   write_program "$root/bin/date" <<EOF
 #!/bin/bash
@@ -537,7 +538,22 @@ test_real_binary_behaves_as_the_stubs_do() {
   expect_reported_sync_failure "real binary, no usable stamp, minute 00"
 }
 
+test_pi_update_failure_is_reported_and_later_steps_run() {
+  local root
+  root="$(new_fixture pi-update)"
+  set_ai_brain "$root" cap-not-due
+  cat >"$root/programs/pi.sh" <<EOF
+#!/bin/bash
+echo "pi.sh \$*" >>"$root/calls"
+echo "pi update failed" >&2
+exit 1
+EOF
+  run_all "$root" 17
+  expect_run "pi update fails" 1 "<time> pi update failed" "${UPDATE_ONLY}pi.sh --update,${PROBE_AND_SYNC#"$UPDATE_ONLY"}${CAP_PROBE_AND_IMPORT}"
+}
+
 test_ledger_step_needs_a_binary_with_the_ledger_command
+test_pi_update_failure_is_reported_and_later_steps_run
 test_sync_output_is_written_with_a_time
 test_repeating_sync_failure_is_reported_one_time_each_hour
 test_stamp_is_in_the_state_directory_of_the_updater_by_default
