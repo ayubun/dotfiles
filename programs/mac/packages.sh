@@ -10,6 +10,7 @@ casks=(
   ghostty
   zen
   cursor
+  claude # The desktop app, not the Claude Code CLI.
   discord
   discord@canary
   discord@ptb
