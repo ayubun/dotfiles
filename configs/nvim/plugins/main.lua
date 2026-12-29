@@ -275,6 +275,20 @@ return {
 		"saghen/blink.cmp",
 		opts = {
 			fuzzy = { implementation = "lua" },
+			keymap = {
+				-- <Tab> takes what shows: the item that was picked in the menu, else the ai ghost text, else the first item
+				["<Tab>"] = {
+					function(cmp)
+						local picked = require("blink.cmp.completion.list").is_explicitly_selected and cmp.accept()
+						return picked or LazyVim.cmp.map({ "ai_accept" })()
+					end,
+					function(cmp)
+						return cmp.get_items()[1] and cmp.select_and_accept()
+					end,
+					"snippet_forward",
+					"fallback",
+				},
+			},
 		},
 	},
 
