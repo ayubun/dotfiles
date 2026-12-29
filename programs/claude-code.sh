@@ -15,7 +15,7 @@ as_user() {
 curl -fsSL https://claude.ai/install.sh | as_user bash
 as_user mkdir -p "$HOME/.claude"
 
-as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-settings.bash" --prefer-dotfiles || status=1
+as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-settings.bash" --prefer-shared || status=1
 # the apiKeyHelper follows the T3 claudeAgent mode; the post-update hook reruns this after every pull
 as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-api-key-helper.bash" || status=1
 

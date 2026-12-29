@@ -6,7 +6,7 @@ This directory contains essential setup scripts that **must** be run before othe
 
 `reconcile-claude-api-key-helper.bash` adds the Claude Code `apiKeyHelper` to `~/.claude/settings.json` while `ai-brain secrets provider-mode claudeAgent` prints `api-key` and removes it for `subscription`. `ai-brain secrets sync` runs it too. In `subscription` mode it also sets an empty `ANTHROPIC_API_KEY` in the settings, which hides the key that the login shell exports.
 
-`reconcile-claude-settings.bash` adds the missing keys of `configs/claude/settings.json` to `~/.claude/settings.json`. A local value wins, except in `programs/claude-code.sh`, which passes `--prefer-dotfiles`. The default model is not in that file: `ai-brain generate` sets it from the `strong` tier.
+`reconcile-claude-settings.bash` adds the missing keys of `~/ai-brain/adapters/claude/settings.json` to `~/.claude/settings.json`. A local value wins, except in `programs/claude-code.sh`, which passes `--prefer-shared`. The default model is not in that file: `ai-brain generate` sets it from the `strong` tier.
 
 `configs/claude/bin/claude` starts the newest native Claude Code build. `.zshenv` and `.zshrc` put it first on `PATH`, ahead of the discord wrapper, which starts an old build and repoints `~/.local/bin/claude`.
 
