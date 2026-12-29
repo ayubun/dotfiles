@@ -374,6 +374,24 @@ return {
     opts = {
       autoformat = false,
       inlay_hints = { enabled = true },
+      servers = {
+        -- a project's own pyright config overrides these
+        basedpyright = {
+          settings = {
+            basedpyright = {
+              analysis = {
+                typeCheckingMode = "basic",
+                diagnosticSeverityOverrides = {
+                  reportCallIssue = "warning",
+                  reportUnreachable = "warning",
+                  reportUnusedImport = "none",
+                  reportUnusedCoroutine = "warning",
+                },
+              },
+            },
+          },
+        },
+      },
       -- -- Prevent LazyVim from auto-setting up rust_analyzer (we use rustaceanvim instead)
       -- servers = {
       --   rust_analyzer = {

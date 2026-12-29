@@ -1,3 +1,4 @@
+-- nothing loads this file: LazyVim reads only options, keymaps, and autocmds from config/
 local lspconfig = require("lspconfig")
 
 -- Fix vtsls root_dir bug where vim.fs.root returns table instead of string
@@ -99,39 +100,3 @@ vim.lsp.config('lexical', {
 --   dap = {
 --   },
 -- }
-
-lspconfig.basedpyright.setup({
-  root_dir = function(fname)
-    -- Look for uv.lock or .git in parent directories to find the workspace root
-    local util = require("lspconfig.util")
-    return util.root_pattern("uv.lock", ".git")(fname)
-  end,
-  settings = {
-    basedpyright = {
-      analysis = {
-        ignorePatterns = { "*.pyi" },
-        diagnosticSeverityOverrides = {
-          reportCallIssue = "warning",
-          reportUnreachable = "warning",
-          reportUnusedImport = "none",
-          reportUnusedCoroutine = "warning",
-        },
-        diagnosticMode = "openFilesOnly",
-        typeCheckingMode = "basic",
-        reportCallIssue = "none",
-        disableOrganizeImports = true,
-        autoSearchPaths = true,
-        useLibraryCodeForTypes = true,
-      },
-    },
-    -- python = {
-    --   pythonPath = ".venv/bin/python",
-    --   venvPath = ".",
-    --   analysis = {
-    --     autoSearchPaths = true,
-    --     useLibraryCodeForTypes = true,
-    --   },
-    -- },
-  },
-})
-
