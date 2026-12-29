@@ -6,6 +6,9 @@
   "enabledPlugins": {
     "plugin-recommender@discord-ai-context-marketplace": true
   },
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
   "skipDangerousModePermissionPrompt": true,
   "env": {
     "BASH_DEFAULT_TIMEOUT_MS": "1800000",
