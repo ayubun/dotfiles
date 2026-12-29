@@ -48,6 +48,7 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 ## verification
 
 - run `bash -n` or `zsh -n` for every changed shell script
+- before you test anything that runs tmux, directly or through a script or an alias, read "Tmux safety" in `~/ai-brain/knowledge/opencode/index.md`; it limits the tmux commands that automated work can run
 - run targeted scripts under `programs/tests/` when the affected installer has coverage
 - run `updaters/tests/update-repos.test.sh` when the updater changes
 - run `bash updaters/tests/all.test.sh` when `updaters/all.sh` changes
