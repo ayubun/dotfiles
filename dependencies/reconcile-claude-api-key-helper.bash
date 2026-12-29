@@ -21,8 +21,9 @@ if [[ -L "$settings" ]]; then
   [[ "$target" == "$(realpath "$HOME/dotfiles" 2>/dev/null)/"* ]] || settings="$target"
 fi
 
-mode=api-key
-if [[ -x "$cli" ]]; then
+# `ai-brain secrets sync` passes the mode that it also gives T3
+mode="${1:-api-key}"
+if [[ -z "${1:-}" && -x "$cli" ]]; then
   mode="$("$cli" secrets provider-mode claudeAgent)"
   case $? in
     0) ;;

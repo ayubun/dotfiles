@@ -120,6 +120,15 @@ test_an_unreadable_mode_leaves_the_file_unchanged() {
   pass
 }
 
+test_a_mode_argument_replaces_the_cli_mode() {
+  setup_case
+  jq -n --arg helper "$helper" '{apiKeyHelper:$helper}' >"$settings"
+  env -i HOME="$home" PATH=/usr/bin:/bin STUB_EXIT=1 /bin/bash "$repo/dependencies/reconcile-claude-api-key-helper.bash" subscription ||
+    fail "the mode argument was not used"
+  [[ "$(helper_value)" == none ]] || fail "the mode argument kept the helper"
+  pass
+}
+
 test_an_unmanaged_instance_keeps_the_api_key_behavior() {
   setup_case
   printf '{}\n' >"$settings"
@@ -187,6 +196,7 @@ test_subscription_mode_keeps_a_custom_key_and_warns_without_its_value
 test_api_key_mode_keeps_a_custom_helper
 test_api_key_mode_without_a_key_removes_the_helper
 test_an_unreadable_mode_leaves_the_file_unchanged
+test_a_mode_argument_replaces_the_cli_mode
 test_an_unmanaged_instance_keeps_the_api_key_behavior
 test_a_missing_cli_keeps_the_api_key_behavior
 test_subscription_mode_hides_the_shell_key_without_a_settings_file
