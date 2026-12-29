@@ -55,6 +55,7 @@ new_fixture() {
 
   mkdir -p "$root/updaters" "$root/programs" "$root/home/.local/bin" "$root/state" "$root/bin"
   printf '#!/bin/bash\nexit 0\n' >"$root/programs/pi.sh"
+  printf '#!/bin/bash\nexit 0\n' >"$root/updaters/update-ai-tools.sh"
   cp "$ALL_SH" "$root/updaters/all.sh"
   write_program "$root/bin/date" <<EOF
 #!/bin/bash
@@ -587,8 +588,45 @@ EOF
   expect_run "pi update fails" 1 "<time> pi update failed" "${UPDATE_ONLY}pi.sh --update,${PROBE_AND_SYNC#"$UPDATE_ONLY"}${CAP_PROBE_AND_IMPORT}"
 }
 
+set_ai_tools_update() {
+  cat >"$1/updaters/update-ai-tools.sh" <<EOF
+#!/bin/bash
+echo "update-ai-tools.sh \$*" >>"$1/calls"
+echo "codex updated from 0.1.0 to 0.2.0"
+echo "claude code update failed: no network" >&2
+exit $2
+EOF
+}
+
+test_ai_tools_update_runs_after_the_other_steps_also_when_they_stop_early() {
+  local root tools_output tools_call
+  root="$(new_fixture ai-tools-update)"
+  tools_output="<time> codex updated from 0.1.0 to 0.2.0
+<time> claude code update failed: no network"
+  tools_call="update-ai-tools.sh --if-due,"
+
+  set_ai_brain "$root" cap-not-due
+  set_ai_tools_update "$root" 1
+  run_all "$root" 17
+  expect_run "tool update fails" 1 "$tools_output" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT$tools_call"
+
+  set_ai_tools_update "$root" 0
+  run_all "$root" 17
+  expect_run "tool update passes" 0 "$tools_output" "$PROBE_AND_SYNC$CAP_PROBE_AND_IMPORT$tools_call"
+
+  set_ai_brain "$root" fails
+  run_all "$root" 17
+  expect_run "ledger sync fails first" 1 "$SYNC_REPORT
+$tools_output" "$PROBE_AND_SYNC$tools_call"
+
+  set_ai_brain "$root" missing
+  run_all "$root" 17
+  expect_run "no ai-brain binary" 0 "$tools_output" "$UPDATE_ONLY$tools_call"
+}
+
 test_ledger_step_needs_a_binary_with_the_ledger_command
 test_pi_update_failure_is_reported_and_later_steps_run
+test_ai_tools_update_runs_after_the_other_steps_also_when_they_stop_early
 test_claude_login_step_reports_changes_and_repeating_failures
 test_sync_output_is_written_with_a_time
 test_repeating_sync_failure_is_reported_one_time_each_hour

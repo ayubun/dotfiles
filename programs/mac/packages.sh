@@ -11,6 +11,7 @@ casks=(
   zen
   cursor
   claude # The desktop app, not the Claude Code CLI.
+  chatgpt # The Codex desktop app; the cask codex-app is deprecated in favor of it.
   discord
   discord@canary
   discord@ptb

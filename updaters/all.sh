@@ -1,6 +1,6 @@
 #!/bin/bash
 
-main() {
+run_minute_steps() {
   local script_dir ai_brain stamp cap_stamp minute status probe sync_status cap_status output login_stamp login_status
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   ai_brain="$HOME/.local/bin/ai-brain"
@@ -76,6 +76,17 @@ main() {
       return 1
       ;;
   esac
+  return "$status"
+}
+
+main() {
+  local script_dir status=0 output
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+  run_minute_steps || status=$?
+  # A tool update can take minutes, so it comes after the steps that are due each minute.
+  output="$(bash "$script_dir/update-ai-tools.sh" --if-due 2>&1 </dev/null)" || status=1
+  [[ -z "$output" ]] || print_with_time "$output"
   return "$status"
 }
 
