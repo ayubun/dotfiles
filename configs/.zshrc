@@ -211,6 +211,12 @@ bindkey -r "^J" &>/dev/null
 bindkey -r "^K" &>/dev/null
 bindkey -r "^L" &>/dev/null
 
+# Reset a leaked kitty keyboard mode so Ctrl-C works in Ghostty.
+if [[ $TERM_PROGRAM == ghostty && -n $TTY ]]; then
+  clear_kitty_keyboard_mode() { print -n '\e[<8u' >$TTY }
+  autoload -Uz add-zsh-hook && add-zsh-hook precmd clear_kitty_keyboard_mode
+fi
+
 # Exit virtualenv if present (this is just because I cant find where its activating.......)
 deactivate &>/dev/null
 
