@@ -16,9 +16,9 @@ setup_case() {
   home="$(mktemp -d "$root/home.XXXXXX")"
   mkdir -p "$home/dotfiles/configs/claude" "$home/dotfiles/dependencies" "$home/.local/bin" "$home/.claude" "$home/stubs"
   cp "$repo/configs/claude/settings.json" "$home/dotfiles/configs/claude/settings.json"
-  cp "$repo/dependencies/reconcile-claude-api-key-helper.bash" "$home/dotfiles/dependencies/"
+  cp "$repo/dependencies/reconcile-claude-api-key-helper.bash" "$repo/dependencies/reconcile-claude-settings.bash" "$home/dotfiles/dependencies/"
   printf '#!/bin/bash\nexit 0\n' >"$home/stubs/curl"
-  printf '#!/bin/bash\n[[ "$*" == "secrets provider-mode claudeAgent" ]] || exit 99\nprintf "%%s\\n" "$STUB_MODE"\n' >"$home/.local/bin/ai-brain"
+  printf '#!/bin/bash\n[[ "$*" == generate ]] && { touch "$HOME/generated"; exit 0; }\n[[ "$*" == "secrets provider-mode claudeAgent" ]] || exit 99\nprintf "%%s\\n" "$STUB_MODE"\n' >"$home/.local/bin/ai-brain"
   chmod +x "$home/stubs/curl" "$home/.local/bin/ai-brain"
   printf "export ANTHROPIC_API_KEY='fixture-not-a-key'\n" >"$home/.zshenv"
   jq -n --arg helper "$helper" '{apiKeyHelper:$helper,theme:"dark"}' >"$home/.claude/settings.json"
@@ -40,12 +40,54 @@ test_subscription_mode_drops_the_helper_and_merges_the_dotfiles_settings() {
   [[ "$(jq -r .theme "$settings")" == dark ]] || fail "a local setting was lost"
   [[ "$(jq -r .model "$settings")" == "$(jq -r .model "$repo/configs/claude/settings.json")" ]] ||
     fail "the dotfiles settings were not merged"
+  [[ -e "$home/generated" ]] || fail "the installer did not link the ai-brain files"
+}
+
+test_the_updater_adds_missing_settings_and_keeps_local_values() {
+  setup_case
+  local settings="$home/.claude/settings.json" before
+  printf '{"model":"mine","env":{"A":"b"}}\n' >"$settings"
+  chmod 640 "$settings"
+  env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || fail "the settings merge failed"
+  [[ "$(jq -r .model "$settings")" == mine && "$(jq -r .env.A "$settings")" == b ]] || fail "a local value was replaced"
+  [[ "$(jq -r .env.BASH_MAX_TIMEOUT_MS "$settings")" == 21600000 ]] || fail "a missing setting was not added"
+  [[ "$(stat -c %a "$settings" 2>/dev/null || stat -f %Lp "$settings")" == 640 ]] || fail "the file mode changed"
+  before="$(stat -c '%i' "$settings" 2>/dev/null || stat -f '%i' "$settings")"
+  env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || fail "the second merge failed"
+  [[ "$(stat -c '%i' "$settings" 2>/dev/null || stat -f '%i' "$settings")" == "$before" ]] || fail "an unchanged file was rewritten"
 }
 
 test_api_key_mode_keeps_the_helper() {
   setup_case
   run_program api-key
   [[ "$(jq -r '.apiKeyHelper // "none"' "$home/.claude/settings.json")" == "$helper" ]] || fail "api-key mode dropped the helper"
+}
+
+test_a_linked_settings_file_is_updated_through_the_link() {
+  setup_case
+  local settings="$home/.claude/settings.json" script
+  rm "$settings"
+  printf '{"model":"mine"}\n' >"$home/shared.json"
+  ln -s "$home/shared.json" "$settings"
+  for script in reconcile-claude-settings reconcile-claude-api-key-helper; do
+    env -i HOME="$home" STUB_MODE=subscription PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/$script.bash" || fail "$script failed on a link"
+    [[ -L "$settings" ]] || fail "$script replaced the link"
+  done
+  [[ "$(jq -r '.model + .env.BASH_MAX_TIMEOUT_MS + "|" + .env.ANTHROPIC_API_KEY' "$home/shared.json")" == "mine21600000|" ]] || fail "the target was not updated"
+}
+
+test_a_relative_link_into_dotfiles_becomes_a_file() {
+  setup_case
+  mv "$home/dotfiles" "$home/checkout"
+  ln -s "$home/checkout" "$home/dotfiles"
+  local settings="$home/.claude/settings.json" source="$home/dotfiles/configs/claude/settings.json" script before
+  before="$(<"$source")"
+  for script in reconcile-claude-settings reconcile-claude-api-key-helper; do
+    ln -sf ../dotfiles/configs/claude/settings.json "$settings"
+    env -i HOME="$home" STUB_MODE=subscription PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/$script.bash" || fail "$script failed on a dotfiles link"
+    [[ "$(<"$source")" == "$before" ]] || fail "$script changed the dotfiles settings"
+    [[ ! -L "$settings" ]] || fail "$script kept the dotfiles link"
+  done
 }
 
 if [[ $# -gt 0 ]]; then
@@ -55,4 +97,7 @@ fi
 
 test_subscription_mode_drops_the_helper_and_merges_the_dotfiles_settings
 test_api_key_mode_keeps_the_helper
-printf 'ok: 2 tests passed\n'
+test_the_updater_adds_missing_settings_and_keeps_local_values
+test_a_linked_settings_file_is_updated_through_the_link
+test_a_relative_link_into_dotfiles_becomes_a_file
+printf 'ok: 5 tests passed\n'

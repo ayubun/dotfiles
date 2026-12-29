@@ -7,5 +7,14 @@
   "enabledPlugins": {
     "plugin-recommender@discord-ai-context-marketplace": true
   },
-  "skipDangerousModePermissionPrompt": true
+  "skipDangerousModePermissionPrompt": true,
+  "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "1800000",
+    "BASH_MAX_TIMEOUT_MS": "21600000"
+  },
+  "skillListingBudgetFraction": 0.03,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
 }

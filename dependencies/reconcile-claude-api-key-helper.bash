@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # Claude Code ranks apiKeyHelper above a subscription login, so the dotfiles helper stays only while T3 claudeAgent is in api-key mode.
+# In subscription mode, an empty ANTHROPIC_API_KEY in the settings hides the key that the login shell exports.
 
 set -uo pipefail
 
@@ -10,6 +11,15 @@ cli="$HOME/.local/bin/ai-brain"
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 # claude-code.sh creates ~/.claude; machines without Claude Code get no settings file
 [[ -d "$HOME/.claude" ]] || exit 0
+
+# an old install linked the file into dotfiles; any other link belongs to the machine, so its target is updated
+if [[ -L "$settings" ]]; then
+  target="$(realpath "$settings")" || {
+    printf 'reconcile-claude-api-key-helper: the settings link leads nowhere; it is unchanged\n' >&2
+    exit 1
+  }
+  [[ "$target" == "$(realpath "$HOME/dotfiles" 2>/dev/null)/"* ]] || settings="$target"
+fi
 
 mode=api-key
 if [[ -x "$cli" ]]; then
@@ -41,7 +51,7 @@ if [[ -s "$settings" ]]; then
     exit 1
   }
 else
-  [[ "$want" == true ]] || exit 0
+  [[ "$want" == true || "$mode" == subscription ]] || exit 0
   current='{}'
 fi
 
@@ -50,12 +60,19 @@ if [[ "$mode" == subscription && -n "$existing" && "$existing" != "$helper" ]]; 
   printf 'reconcile-claude-api-key-helper: warning: a custom apiKeyHelper in %s outranks the claude subscription login\n' "$settings" >&2
 fi
 
-next="$(jq -c --argjson want "$want" --arg helper "$helper" '
+if [[ "$mode" == subscription && -n "$(jq -r '.env.ANTHROPIC_API_KEY? // ""' <<<"$current")" ]]; then
+  printf 'reconcile-claude-api-key-helper: warning: a custom ANTHROPIC_API_KEY in the env of %s outranks the claude subscription login\n' "$settings" >&2
+fi
+
+next="$(jq -c --argjson want "$want" --arg helper "$helper" --arg mode "$mode" '
   if $want and (.apiKeyHelper == null or .apiKeyHelper == $helper) then .apiKeyHelper = $helper
   elif (.apiKeyHelper == $helper) then del(.apiKeyHelper)
   else . end
+  | if $mode == "subscription" and (.env.ANTHROPIC_API_KEY? // "") == "" then .env.ANTHROPIC_API_KEY = ""
+  elif .env.ANTHROPIC_API_KEY? == "" then del(.env.ANTHROPIC_API_KEY) | if .env == {} then del(.env) else . end
+  else . end
 ' <<<"$current")" || exit 1
-[[ "$next" == "$current" && -s "$settings" ]] && exit 0
+[[ ! -L "$settings" && "$next" == "$current" && -s "$settings" ]] && exit 0
 
 mkdir -p "${settings%/*}"
 tmp="$(mktemp "${settings}.XXXXXX")" || exit 1

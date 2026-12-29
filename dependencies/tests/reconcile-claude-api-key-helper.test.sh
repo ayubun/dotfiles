@@ -65,7 +65,7 @@ test_subscription_mode_removes_only_the_dotfiles_helper() {
   setup_case
   jq -n --arg helper "$helper" '{model:"opus",apiKeyHelper:$helper}' >"$settings"
   run_reconcile subscription || fail "subscription reconcile failed"
-  [[ "$(jq -c . "$settings")" == '{"model":"opus"}' ]] || fail "subscription mode kept the helper or lost a setting"
+  [[ "$(jq -c . "$settings")" == '{"model":"opus","env":{"ANTHROPIC_API_KEY":""}}' ]] || fail "subscription mode kept the helper or lost a setting"
   pass
 }
 
@@ -75,6 +75,16 @@ test_subscription_mode_keeps_a_custom_helper_and_warns() {
   run_reconcile subscription || fail "subscription reconcile with a custom helper failed"
   [[ "$(helper_value)" == custom-helper ]] || fail "subscription mode removed a custom helper"
   grep -q 'custom apiKeyHelper' "$home/output" || fail "subscription mode did not warn about the custom helper"
+  pass
+}
+
+test_subscription_mode_keeps_a_custom_key_and_warns_without_its_value() {
+  setup_case
+  printf '{"env":{"ANTHROPIC_API_KEY":"fixture-custom-value"}}\n' >"$settings"
+  run_reconcile subscription || fail "subscription reconcile with a custom key failed"
+  [[ "$(jq -r .env.ANTHROPIC_API_KEY "$settings")" == fixture-custom-value ]] || fail "subscription mode removed a custom key"
+  grep -q 'custom ANTHROPIC_API_KEY' "$home/output" || fail "subscription mode did not warn about the custom key"
+  ! grep -q fixture-custom-value "$home/output" || fail "the warning printed the key"
   pass
 }
 
@@ -127,10 +137,12 @@ test_a_missing_cli_keeps_the_api_key_behavior() {
   pass
 }
 
-test_subscription_mode_creates_no_settings_file() {
+test_subscription_mode_hides_the_shell_key_without_a_settings_file() {
   setup_case
   run_reconcile subscription || fail "subscription reconcile without settings failed"
-  [[ ! -e "$settings" ]] || fail "subscription mode created a settings file"
+  [[ "$(jq -c . "$settings")" == '{"env":{"ANTHROPIC_API_KEY":""}}' ]] || fail "subscription mode did not hide the shell key"
+  run_reconcile api-key || fail "the return to api-key mode failed"
+  [[ "$(jq -c .env "$settings")" == null && "$(helper_value)" == "$helper" ]] || fail "api-key mode kept the empty key"
   pass
 }
 
@@ -171,12 +183,13 @@ fi
 test_api_key_mode_adds_the_helper_and_keeps_other_settings
 test_subscription_mode_removes_only_the_dotfiles_helper
 test_subscription_mode_keeps_a_custom_helper_and_warns
+test_subscription_mode_keeps_a_custom_key_and_warns_without_its_value
 test_api_key_mode_keeps_a_custom_helper
 test_api_key_mode_without_a_key_removes_the_helper
 test_an_unreadable_mode_leaves_the_file_unchanged
 test_an_unmanaged_instance_keeps_the_api_key_behavior
 test_a_missing_cli_keeps_the_api_key_behavior
-test_subscription_mode_creates_no_settings_file
+test_subscription_mode_hides_the_shell_key_without_a_settings_file
 test_an_unchanged_file_is_not_rewritten
 test_a_machine_without_claude_code_is_left_alone
 test_invalid_json_is_reported_and_kept

@@ -1,14 +1,8 @@
 #!/bin/bash
 
-curl -fsSL https://claude.ai/install.sh | bash
-
-mkdir -p ~/.claude
-
 status=0
 # install.sh children do not inherit brew's PATH, where a fresh mac gets jq
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-settings="$HOME/.claude/settings.json"
-dotfiles_settings="$HOME/dotfiles/configs/claude/settings.json"
 
 as_user() {
   if [[ $UID -eq 0 && -n "${ORIGINAL_USER:-}" && "$ORIGINAL_USER" != "root" ]]; then
@@ -18,39 +12,19 @@ as_user() {
   fi
 }
 
-# claude code writes settings.json itself, so keep a merged regular file instead of a symlink into this repo
-if ! command -v jq >/dev/null; then
-  echo "jq is required to merge $dotfiles_settings into $settings" >&2
-  status=1
-elif ! merged="$(jq -s '(.[0] // {}) * .[1]' <(if [[ -s "$settings" ]]; then cat "$settings"; else echo '{}'; fi) "$dotfiles_settings")"; then
-  echo "failed to merge $dotfiles_settings into $settings" >&2
-  status=1
-elif ! tmp="$(mktemp "${settings}.XXXXXX")"; then
-  status=1
-else
-  # an existing regular file keeps its owner and mode; a new file starts at 600
-  [[ -f "$settings" && ! -L "$settings" ]] && cp -p "$settings" "$tmp"
-  [[ $UID -eq 0 && -n "${ORIGINAL_USER:-}" ]] && chown "$ORIGINAL_USER" "$tmp"
-  if printf '%s\n' "$merged" >"$tmp" && mv -f "$tmp" "$settings"; then
-    :
-  else
-    rm -f "$tmp"
-    echo "failed to write $settings" >&2
-    status=1
-  fi
-fi
+curl -fsSL https://claude.ai/install.sh | as_user bash
+as_user mkdir -p "$HOME/.claude"
+
+as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-settings.bash" --prefer-dotfiles || status=1
 # the apiKeyHelper follows the T3 claudeAgent mode; the post-update hook reruns this after every pull
 as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-api-key-helper.bash" || status=1
 
-# claude code is not active, so remove stale skill and agent symlinks
-for kind in skills agents; do
-  dest="$HOME/.claude/$kind"
-  [[ -L "$dest" ]] && rm "$dest"
-  [[ -d "$dest" ]] && find "$dest" -mindepth 1 -maxdepth 1 -type l -delete
-done
-
-rm -f ~/.claude/CLAUDE.md
-ln -s ~/ai-brain/adapters/claude/CLAUDE.md ~/.claude/CLAUDE.md
+# ai-brain owns the links to the instructions, skills, agents, and guards in ~/.claude
+if [[ -x "$HOME/.local/bin/ai-brain" ]]; then
+  as_user "$HOME/.local/bin/ai-brain" generate || status=1
+else
+  echo "ai-brain is not installed; claude code has no ai-brain skills or guards until programs/ai-brain.sh runs" >&2
+fi
 
 # nothing reads ~/.claude/AGENTS.md; remove any stale copy
 rm -f ~/.claude/AGENTS.md

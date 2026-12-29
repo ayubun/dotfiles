@@ -4,6 +4,8 @@ This directory contains essential setup scripts that **must** be run before othe
 
 `reconcile-pi-links.bash` links the pi adapter settings, models, and extensions into the agent directory and keeps machine-local additions.
 
-`reconcile-claude-api-key-helper.bash` adds the Claude Code `apiKeyHelper` to `~/.claude/settings.json` while the T3 claudeAgent instance is in `api-key` mode and removes it in `subscription` mode.
+`reconcile-claude-api-key-helper.bash` adds the Claude Code `apiKeyHelper` to `~/.claude/settings.json` while the T3 claudeAgent instance is in `api-key` mode and removes it in `subscription` mode. In `subscription` mode it also sets an empty `ANTHROPIC_API_KEY` in the settings, which hides the key that the login shell exports.
+
+`reconcile-claude-settings.bash` adds the missing keys of `configs/claude/settings.json` to `~/.claude/settings.json`. A local value wins, except in `programs/claude-code.sh`, which passes `--prefer-dotfiles`.
 
 `sync-codex-auth.zsh` logs codex in with `OPENAI_API_KEY`, except while `ai-brain secrets provider-mode codex` prints `subscription`; then it leaves the ChatGPT login in place.
