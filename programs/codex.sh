@@ -47,3 +47,11 @@ if [[ $UID -eq 0 && -n "${ORIGINAL_USER:-}" && "$ORIGINAL_USER" != "root" ]]; th
   chown "$ORIGINAL_USER" "$HOME/.local" "$HOME/.local/bin" "$codex" "$host"
 fi
 as_user zsh -lc 'zsh "$HOME/dotfiles/dependencies/sync-codex-auth.zsh"'
+
+# ai-brain owns the instructions, skills, agents, settings, and guards in ~/.codex
+as_user mkdir -p "$HOME/.codex"
+if [[ -x "$HOME/.local/bin/ai-brain" ]]; then
+  as_user "$HOME/.local/bin/ai-brain" generate
+else
+  echo "ai-brain is not installed; codex has no ai-brain skills or guards until programs/ai-brain.sh runs" >&2
+fi

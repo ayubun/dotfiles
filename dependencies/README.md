@@ -10,4 +10,4 @@ This directory contains essential setup scripts that **must** be run before othe
 
 `configs/claude/bin/claude` starts the newest native Claude Code build. `.zshenv` and `.zshrc` put it first on `PATH`, ahead of the discord wrapper, which starts an old build and repoints `~/.local/bin/claude`.
 
-`sync-codex-auth.zsh` logs codex in with `OPENAI_API_KEY`, except while `ai-brain secrets provider-mode codex` prints `subscription`; then it leaves the ChatGPT login in place.
+`sync-codex-auth.zsh` logs codex in with `OPENAI_API_KEY`, except while `ai-brain secrets provider-mode codex` prints `subscription`; then it leaves the ChatGPT login in place. It runs after a key change, and after `codex logout`.

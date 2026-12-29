@@ -17,6 +17,8 @@ if [[ -x "$cli" ]]; then
   fi
 fi
 
+# ai-brain reads the login of the default directory, so a key goes only there
+unset CODEX_HOME
 codex="$HOME/.local/bin/codex"
 auth="${CODEX_HOME:-$HOME/.codex}/auth.json"
 if [[ ! -x "$codex" ]]; then
