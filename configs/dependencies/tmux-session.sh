@@ -1,13 +1,25 @@
 #!/bin/zsh
 
-session=$1
-tmux has-session -t $session 2>/dev/null
-
-if [ $? -eq 0 ]; then
-  tmux attach-session -t $session
-else
-  tmux new-session -s $session -d
-  tmux attach-session -t $session
+if [[ -z "$1" ]]; then
+  echo "usage: . tmux-session.sh <session name>" >&2
+  return 1
 fi
+if ! command -v tmux >/dev/null; then
+  echo "tmux is not installed" >&2
+  return 1
+fi
+
+if ! tmux has-session -t "=$1" 2>/dev/null; then
+  # tmux starts both windows in the caller's directory by itself, and it would expand formats in a -c path
+  if tmux new-session -d -s "$1" -n dev 'nvim .; exec zsh -l'; then
+    tmux new-window -d -t "=${1}:" -n term || return 1
+  fi
+fi
+
+if [[ -n "$TMUX" ]]; then
+  tmux switch-client -t "=$1"
+  return
+fi
+tmux attach-session -t "=$1" || return 1
 
 exec zsh -l
