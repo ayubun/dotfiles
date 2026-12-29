@@ -60,4 +60,5 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 ## boundaries
 
 - keep credentials out of this repository; provisioning may consume exported environment variables without printing them
+- never give a key to a program as a process argument, because every process listing shows it. the neovim AI completion (`configs/nvim/plugins/minuet.lua`) calls `configs/nvim/bin/minuet-curl`, which gives curl the key through a pipe, sends each key only to the host of its provider, and follows no redirect. automatic requests are only for code files that are not private (`may_send_buffer` in that file). before you change `configs/nvim`, read `~/ai-brain/knowledge/neovim/index.md`
 - keep installer changes idempotent because startup provisioning can run them again

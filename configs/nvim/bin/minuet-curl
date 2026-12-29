@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# Runs curl for minuet.nvim with the API key in a header that curl reads from a pipe, because a process argument shows in every process listing.
+
+url="${!#}"
+case "$url" in
+  https://api.anthropic.com/*)
+    key_name=ANTHROPIC_API_KEY
+    header="x-api-key:"
+    ;;
+  https://api.openai.com/*)
+    key_name=OPENAI_API_KEY
+    header="Authorization: Bearer"
+    ;;
+  *)
+    echo "minuet-curl: no key belongs to $url" >&2
+    exit 2
+    ;;
+esac
+
+key="${!key_name}"
+# A key with other characters could add curl options.
+if [[ ! "$key" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+  echo "minuet-curl: $key_name is empty or has characters that a key cannot have" >&2
+  exit 2
+fi
+# The editor configuration must not give the key to minuet, so a key in an argument means that the configuration is broken.
+for argument in "$@"; do
+  if [[ "$argument" == *"$key"* ]]; then
+    echo "minuet-curl: the key is in an argument" >&2
+    exit 2
+  fi
+done
+
+# curl sends a custom header also to the host of a redirect, so it follows none. -q stops the options of ~/.curlrc.
+exec curl -q --max-redirs 0 --config <(printf 'header = "%s %s"\n' "$header" "$key") "$@"
