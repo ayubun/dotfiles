@@ -80,6 +80,11 @@ write_ai_brain_with_cap() {
   {
     cat <<EOF
 #!/bin/bash
+if [[ "\$*" == "secrets sync --if-login-changed" ]]; then
+  echo call >>"$1/login-calls"
+  cat "$1/login-output" 2>/dev/null
+  exit "\$(cat "$1/login-status" 2>/dev/null || echo 0)"
+fi
 echo "ai-brain \$*" >>"$1/calls"
 EOF
     cat
@@ -211,6 +216,36 @@ test_ledger_step_needs_a_binary_with_the_ledger_command() {
   set_ai_brain "$root" older
   run_all "$root"
   expect_run "older binary" 0 "" "$PROBE_ONLY$CAP_PROBE"
+}
+
+test_claude_login_step_reports_changes_and_repeating_failures() {
+  local root
+  root="$(new_fixture claude-login)"
+  set_ai_brain "$root" not-due
+
+  run_all "$root"
+  expect_run "no login change" 0 "" "$PROBE_AND_SYNC$CAP_PROBE"
+  [[ "$(wc -l <"$root/login-calls" | tr -d ' ')" == 1 ]] || fail "the login step must run one time"
+
+  echo "t3: updated claudeAgent (subscription)" >"$root/login-output"
+  run_all "$root"
+  expect_run "login change" 0 "<time> t3: updated claudeAgent (subscription)" "$PROBE_AND_SYNC$CAP_PROBE"
+
+  echo "no answer" >"$root/login-output"
+  echo 1 >"$root/login-status"
+  run_all "$root"
+  expect_run "login failure" 1 "<time> claude login sync failed (exit 1): no answer" "$PROBE_AND_SYNC$CAP_PROBE"
+  run_all "$root"
+  expect_run "second login failure in the hour" 1 "" "$PROBE_AND_SYNC$CAP_PROBE"
+
+  echo 101 >"$root/login-status"
+  set_age_in_minutes "$root/state/claude-login-failure-report.stamp" 65
+  run_all "$root"
+  expect_run "login crash" 1 "<time> claude login sync failed (exit 101): no answer" "$PROBE_AND_SYNC$CAP_PROBE"
+
+  echo 2 >"$root/login-status"
+  run_all "$root"
+  expect_run "older binary without the flag" 0 "" "$PROBE_AND_SYNC$CAP_PROBE"
 }
 
 test_sync_output_is_written_with_a_time() {
@@ -554,6 +589,7 @@ EOF
 
 test_ledger_step_needs_a_binary_with_the_ledger_command
 test_pi_update_failure_is_reported_and_later_steps_run
+test_claude_login_step_reports_changes_and_repeating_failures
 test_sync_output_is_written_with_a_time
 test_repeating_sync_failure_is_reported_one_time_each_hour
 test_stamp_is_in_the_state_directory_of_the_updater_by_default

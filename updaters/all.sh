@@ -1,7 +1,7 @@
 #!/bin/bash
 
 main() {
-  local script_dir ai_brain stamp cap_stamp minute status probe sync_status cap_status output
+  local script_dir ai_brain stamp cap_stamp minute status probe sync_status cap_status output login_stamp login_status
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   ai_brain="$HOME/.local/bin/ai-brain"
   stamp="${REPO_UPDATER_STATE_ROOT:-$HOME/dotfiles/logs/updater-state}/ledger-failure-report.stamp"
@@ -14,6 +14,19 @@ main() {
   [[ -z "$output" ]] || print_with_time "$output"
 
   [[ -e "$ai_brain" || -L "$ai_brain" ]] || return "$status"
+  # A claude login or logout changes no repository, so this step finds it. An older ai-brain binary exits with 2, and the ledger step reports a binary that cannot start.
+  login_stamp="${REPO_UPDATER_STATE_ROOT:-$HOME/dotfiles/logs/updater-state}/claude-login-failure-report.stamp"
+  stamp_is_usable "$login_stamp" || login_stamp=""
+  output="$({ "$ai_brain" secrets sync --if-login-changed; } 2>&1 </dev/null)"
+  login_status=$?
+  case "$login_status" in
+    0) [[ -z "$output" ]] || print_with_time "$output" ;;
+    2 | 126 | 127) ;;
+    *)
+      status=1
+      report_ledger_failure "$login_stamp" "claude login sync failed (exit $login_status)${output:+: $output}"
+      ;;
+  esac
   # Without a usable stamp, only the cron run of minute 00 does the ledger step, and it reports each failure.
   if ! stamp_is_usable "$stamp"; then
     [[ "$minute" == 00 ]] || return "$status"
