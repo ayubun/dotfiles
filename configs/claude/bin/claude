@@ -1,0 +1,12 @@
+#!/bin/zsh -f
+
+# The discord claude wrapper starts an old build and repoints ~/.local/bin/claude at it, so this starts the newest native build.
+versions=("$HOME"/.local/share/claude/versions/*(N-.*nOn))
+(( $#versions )) && exec "$versions[1]" "$@"
+
+path=(${path:#"${0:h}"})
+for candidate in ${(f)"$(whence -ap claude)"}; do
+  [[ "${candidate:A}" == "${0:A}" ]] || exec "$candidate" "$@"
+done
+print -u2 "claude: not installed; run ~/dotfiles/programs/claude-code.sh"
+exit 127

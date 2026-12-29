@@ -15,9 +15,6 @@ fi
 
 # Core aliases - for use in scripts
 alias ai-agent="opencode"
-# Use native Claude Code install -- the Discord disget wrapper is broken (os error 48)
-# and overwrites ~/.local/bin/claude with a bad symlink on every invocation
-# alias claude="$HOME/.local/bin/claude"
 
 # Load any pre-configured functions
 if [ -f "$DOTFILES_FOLDER/configs/dependencies/functions.sh" ]; then
@@ -67,6 +64,9 @@ export TERM=xterm-256color
 if [ -f $HOME/work/.zshenv ]; then
   source ~/work/.zshenv
 fi
+
+# the native Claude Code goes ahead of the discord wrapper; .zshrc repeats this because a macOS login shell reorders PATH
+path=("$DOTFILES_FOLDER/configs/claude/bin" ${path:#"$DOTFILES_FOLDER/configs/claude/bin"})
 
 # API keys decrypted from ai-brain secrets; loaded last so they override older copies
 if [ -r "$XDG_CONFIG_HOME/ai-brain-keys/api-keys.env" ]; then

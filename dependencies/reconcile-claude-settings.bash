@@ -28,6 +28,9 @@ if [[ -s "$settings" ]]; then
   current="$(jq -c . "$settings")" || fail "$settings is not valid JSON; it is unchanged"
 fi
 merged="$(jq -s "$order" <(printf '%s' "$current") "$source_settings")" || fail "cannot merge $source_settings"
+# the dotfiles set this model before ai-brain set the default, and a saved model outranks that default
+merged="$(jq 'if .model == "opus[1m]" and (.env.ANTHROPIC_DEFAULT_MODEL? // false) then del(.model) else . end' <<<"$merged")" || fail "cannot update $settings"
+[[ -n "$merged" ]] || fail "the merge of $settings gave no settings; it is unchanged"
 [[ ! -L "$settings" && -s "$settings" && "$(jq -cS . <<<"$merged")" == "$(jq -cS . <<<"$current")" ]] && exit 0
 
 tmp="$(mktemp "${settings}.XXXXXX")" || exit 1

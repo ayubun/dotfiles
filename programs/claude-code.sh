@@ -22,6 +22,8 @@ as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-api-key-helper.bash" 
 # ai-brain owns the links to the instructions, skills, agents, and guards in ~/.claude
 if [[ -x "$HOME/.local/bin/ai-brain" ]]; then
   as_user "$HOME/.local/bin/ai-brain" generate || status=1
+  # the old default model goes away only after generate set the new one
+  as_user bash "$HOME/dotfiles/dependencies/reconcile-claude-settings.bash" || status=1
 else
   echo "ai-brain is not installed; claude code has no ai-brain skills or guards until programs/ai-brain.sh runs" >&2
 fi

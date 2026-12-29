@@ -288,6 +288,9 @@ if [ -f $HOME/work/.zshrc ]; then
   . $HOME/work/.zshrc
 fi
 
+# keep the native Claude Code ahead of the discord wrapper
+path=("$DOTFILES_FOLDER/configs/claude/bin" ${path:#"$DOTFILES_FOLDER/configs/claude/bin"})
+
 # Run fastfetch on terminal login! (just looks kinda cool :3)
 # the -t 1 check skips it for captured shells such as the t3 code PATH probe, which times out after 5s
 if ! [[ "$TMUX" ]] && [[ -t 1 ]] && (( $+commands[fastfetch] )); then

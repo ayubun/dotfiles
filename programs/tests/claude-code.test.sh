@@ -38,7 +38,7 @@ test_subscription_mode_drops_the_helper_and_merges_the_dotfiles_settings() {
   local settings="$home/.claude/settings.json"
   [[ "$(jq -r '.apiKeyHelper // "none"' "$settings")" == none ]] || fail "subscription mode kept the helper"
   [[ "$(jq -r .theme "$settings")" == dark ]] || fail "a local setting was lost"
-  [[ "$(jq -r .model "$settings")" == "$(jq -r .model "$repo/configs/claude/settings.json")" ]] ||
+  [[ "$(jq -r .statusLine.command "$settings")" == "$(jq -r .statusLine.command "$repo/configs/claude/settings.json")" ]] ||
     fail "the dotfiles settings were not merged"
   [[ -e "$home/generated" ]] || fail "the installer did not link the ai-brain files"
 }
@@ -55,6 +55,20 @@ test_the_updater_adds_missing_settings_and_keeps_local_values() {
   before="$(stat -c '%i' "$settings" 2>/dev/null || stat -f '%i' "$settings")"
   env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || fail "the second merge failed"
   [[ "$(stat -c '%i' "$settings" 2>/dev/null || stat -f '%i' "$settings")" == "$before" ]] || fail "an unchanged file was rewritten"
+}
+
+test_the_old_default_model_goes_away_once_ai_brain_sets_one() {
+  setup_case
+  local settings="$home/.claude/settings.json"
+  printf '{"model":"opus[1m]"}\n' >"$settings"
+  env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || fail "the settings merge failed"
+  [[ "$(jq -r .model "$settings")" == "opus[1m]" ]] || fail "the model was removed without a new default"
+  printf '{"model":"opus[1m]","env":{"ANTHROPIC_DEFAULT_MODEL":"x"}}\n' >"$settings"
+  env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || fail "the settings merge failed"
+  [[ "$(jq -r '.model // "none"' "$settings")" == none ]] || fail "the old model still outranks the default"
+  printf '{"model":"opus[1m]","theme":"dark","env":[]}\n' >"$settings"
+  env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$repo/dependencies/reconcile-claude-settings.bash" || true
+  [[ "$(jq -r .theme "$settings")" == dark ]] || fail "an invalid env lost the settings"
 }
 
 test_api_key_mode_keeps_the_helper() {
@@ -96,8 +110,9 @@ if [[ $# -gt 0 ]]; then
 fi
 
 test_subscription_mode_drops_the_helper_and_merges_the_dotfiles_settings
+test_the_old_default_model_goes_away_once_ai_brain_sets_one
 test_api_key_mode_keeps_the_helper
 test_the_updater_adds_missing_settings_and_keeps_local_values
 test_a_linked_settings_file_is_updated_through_the_link
 test_a_relative_link_into_dotfiles_becomes_a_file
-printf 'ok: 5 tests passed\n'
+printf 'ok: 6 tests passed\n'
