@@ -55,10 +55,11 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 - run targeted scripts under `programs/tests/` when the affected installer has coverage
 - run `updaters/tests/update-repos.test.sh` when the updater changes
 - run `bash updaters/tests/all.test.sh` when `updaters/all.sh` changes
+- run `bash programs/tests/nvim-ai-completion.test.sh` when the neovim AI completion or its curl wrapper changes. it needs neovim with the installed LazyVim configuration, python3, and bash 5
 - run `bash updaters/tests/update-ai-tools.test.sh` when `updaters/update-ai-tools.sh` changes, and `bash programs/tests/codex.test.sh` when `programs/codex.sh` changes
 
 ## boundaries
 
 - keep credentials out of this repository; provisioning may consume exported environment variables without printing them
-- never give a key to a program as a process argument, because every process listing shows it. the neovim AI completion (`configs/nvim/plugins/minuet.lua`) calls `configs/nvim/bin/minuet-curl`, which gives curl the key through a pipe, sends each key only to the host of its provider, and follows no redirect. automatic requests are only for code files that are not private (`may_send_buffer` in that file). before you change `configs/nvim`, read `~/ai-brain/knowledge/neovim/index.md`
+- never give a key to a program as a process argument, because every process listing shows it. the neovim AI completion sends requests only through `configs/nvim/bin/minuet-curl` for this reason. automatic requests start only in code files that are not private (`may_send_buffer` in `configs/nvim/plugins/minuet.lua`). before you change `configs/nvim`, read `~/ai-brain/knowledge/neovim/index.md`
 - keep installer changes idempotent because startup provisioning can run them again
