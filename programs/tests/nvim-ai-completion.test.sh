@@ -88,7 +88,7 @@ check_wrapper() {
   export AI_COMPLETION_HOSTS='api.ayu.ai=AYUAI_API_KEY=bearer'
   printf 'untouched body\n' >"$root/body"
   : >"$root/requests"
-  "$interpreter" "$wrapper" -L --fail -d "@$root/body" https://api.ayu.ai/v1/completions >/dev/null || fail 'AyuAi wrapper request refused'
+  "$interpreter" "$wrapper" -L --fail -d "@$root/body" https://api.ayu.ai/v1/completions >/dev/null || fail 'AyuAI wrapper request refused'
   for url in https://api.ayu.ai.example.com/ https://api.ayu.ai@example.com/ https://api.ayu.ai:444/ http://api.ayu.ai/ https://example.com/; do
     printf 'private\n' >"$root/body"
     status=0
@@ -180,7 +180,7 @@ request() { send "$1"; check "finished($2, ${BASH_LINENO[0]})"; }
 provider_file="$XDG_STATE_HOME/nvim/ai-completion-provider"
 
 start
-check 'picker("ayuai,openai,claude", "AyuAi", "openai")'
+check 'picker("ayuai,openai,claude", "AyuAI", "openai")'
 check 'picker("ayuai,openai,claude", "OpenAI", "cancel")'
 stop
 
@@ -218,7 +218,7 @@ send '<Esc><Space>uo'
 stop
 
 start
-check 'picker("ayuai,openai,claude", "AyuAi")'
+check 'picker("ayuai,openai,claude", "AyuAI")'
 for provider in ayuai openai claude; do
   check "select(\"$provider\")"
   for file in .hidden/private.lua ignored.lua private.env unnamed; do
@@ -243,7 +243,7 @@ edit_code main.lua
 check 'reset("success")'
 insert
 check 'quiet_buffer(); manual_is_quiet()'
-check 'picker("ayuai,openai,claude", "AyuAi", "ayuai"); prime_git()'
+check 'picker("ayuai,openai,claude", "AyuAI", "ayuai"); prime_git()'
 request x 1
 check 'host("ayuai"); shown()'
 send '<C-c>'

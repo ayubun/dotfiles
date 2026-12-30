@@ -92,7 +92,7 @@ function tests.picker(ids, current_label, choice)
   local ok, err = pcall(vim.cmd, "AiProvider")
   vim.ui.select = select
   assert(ok, err)
-  local known = { openai = "OpenAI", claude = "Anthropic", ayuai = "AyuAi" }
+  local known = { openai = "OpenAI", claude = "Anthropic", ayuai = "AyuAI" }
   local expected = vim.split(ids, ",")
   assert(vim.deep_equal(vim.tbl_map(function(item) return item.id end, items), expected), "wrong picker entries or order")
   local marked = false
@@ -228,7 +228,7 @@ function tests.failure(scenario, attempt)
   local count = (transient and attempt == 1) and 0 or 1
   tests.notices(count)
   if count == 1 then
-    assert(messages[1] == "AyuAi gives no suggestions: " .. reasons[scenario] .. ". :AiProvider changes the provider.", "wrong notice")
+    assert(messages[1] == "AyuAI gives no suggestions: " .. reasons[scenario] .. ". :AiProvider changes the provider.", "wrong notice")
   end
   assert(not visible(), "failure produced a suggestion")
   tests.host("ayuai")
