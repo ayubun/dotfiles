@@ -238,7 +238,7 @@ local providers = {
     end,
   },
   {
-    id = "openai", label = "gpt-6-luna", host = "api.openai.com", key = "OPENAI_API_KEY", key_style = "bearer",
+    id = "openai", label = "OpenAI", host = "api.openai.com", key = "OPENAI_API_KEY", key_style = "bearer",
     backend = "openai",
     options = function()
       return one_completion({
@@ -248,7 +248,7 @@ local providers = {
     end,
   },
   {
-    id = "claude", label = "claude-haiku-5-5", host = "api.anthropic.com", key = "ANTHROPIC_API_KEY", key_style = "x-api-key",
+    id = "claude", label = "Anthropic", host = "api.anthropic.com", key = "ANTHROPIC_API_KEY", key_style = "x-api-key",
     backend = "claude",
     options = function()
       return one_completion({

@@ -92,12 +92,12 @@ function tests.picker(ids, current_label, choice)
   local ok, err = pcall(vim.cmd, "AiProvider")
   vim.ui.select = select
   assert(ok, err)
-  local known = { openai = "gpt-6-luna", claude = "claude-haiku-5-5", ayuai = "AyuAi" }
+  local known = { openai = "OpenAI", claude = "Anthropic", ayuai = "AyuAi" }
   local expected = vim.split(ids, ",")
   assert(vim.deep_equal(vim.tbl_map(function(item) return item.id end, items), expected), "wrong picker entries or order")
   local marked = false
   for i, label in ipairs(labels) do
-    assert(label:find(known[expected[i]], 1, true), "missing model label")
+    assert(label:find(known[expected[i]], 1, true), "missing provider label")
     if label ~= known[expected[i]] then
       assert(not marked and known[expected[i]] == current_label, "incorrect current provider marker")
       marked = true

@@ -181,11 +181,11 @@ provider_file="$XDG_STATE_HOME/nvim/ai-completion-provider"
 
 start
 check 'picker("ayuai,openai,claude", "AyuAi", "openai")'
-check 'picker("ayuai,openai,claude", "gpt-6-luna", "cancel")'
+check 'picker("ayuai,openai,claude", "OpenAI", "cancel")'
 stop
 
 start
-check 'picker("ayuai,openai,claude", "gpt-6-luna", "ayuai")'
+check 'picker("ayuai,openai,claude", "OpenAI", "ayuai")'
 edit_code main.lua
 check 'reset("success")'
 insert cold
@@ -354,7 +354,7 @@ stop
 rm "$provider_file"
 
 start
-check 'picker("openai,claude", "gpt-6-luna")'
+check 'picker("openai,claude", "OpenAI")'
 edit_code main.lua
 check 'reset("success")'
 insert
@@ -364,6 +364,6 @@ stop
 
 export ANTHROPIC_API_KEY=
 start
-check 'picker("openai", "gpt-6-luna")'
+check 'picker("openai", "OpenAI")'
 stop
 printf 'Neovim completion tests passed\n'
