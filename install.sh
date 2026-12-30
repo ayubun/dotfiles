@@ -125,6 +125,9 @@ if [[ "$DOTFILES_FOLDER" != "$HOME/dotfiles" ]]; then
   exit 0
 fi
 
+# this directory has only a link to the pinned curl; until programs/curl.sh installs it, the link is broken and the system curl is used
+export PATH="$DOTFILES_FOLDER/dependencies/bin:$PATH"
+
 # The bootstrap clone above uses HTTPS (no auth needed for public read), but pushes/pulls
 # should use SSH so they auth via the user's SSH key instead of an interactive password
 # prompt (which can be intercepted by tools like Coder's askpass wrapper).

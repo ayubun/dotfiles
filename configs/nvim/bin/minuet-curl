@@ -20,6 +20,13 @@ for argument in "$@"; do
   previous="$argument"
 done
 
+# The curl of macOS and of Ubuntu has no post-quantum key exchange, so there is no fallback to it.
+curl="${MINUET_PINNED_CURL:-/usr/local/bin/curl}"
+if [[ ! -x "$curl" ]]; then
+  echo "minuet-curl: $curl is missing, so run: bash ~/dotfiles/programs/curl.sh" >&2
+  exit 2
+fi
+
 url="${!#}"
 key_name=""
 key_style=""
@@ -60,4 +67,5 @@ for argument in "$@"; do
 done
 
 # curl sends a custom header also to the host of a redirect, so it follows none. -q stops the options of ~/.curlrc.
-exec curl -q --max-redirs 0 --config <(printf 'header = "%s %s"\n' "$header" "$key") "${arguments[@]}" <&3
+# The request holds code, so only a post-quantum key exchange is accepted. TLS 1.2 can use none of the listed groups.
+exec "$curl" -q --max-redirs 0 --tlsv1.3 --curves X25519MLKEM768 --config <(printf 'header = "%s %s"\n' "$header" "$key") "${arguments[@]}" <&3

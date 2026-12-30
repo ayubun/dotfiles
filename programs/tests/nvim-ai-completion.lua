@@ -167,7 +167,7 @@ function tests.host(provider)
     local args = record.args
     assert(vim.startswith(args[#args], "https://" .. hosts[provider] .. "/"), "wrong provider host")
     assert(record.header == 'header = "' .. auth .. '"\n', "wrong provider authentication")
-    assert(vim.deep_equal(vim.list_slice(args, 1, 4), { "-q", "--max-redirs", "0", "--config" }))
+    assert(vim.deep_equal(vim.list_slice(args, 1, 7), { "-q", "--max-redirs", "0", "--tlsv1.3", "--curves", "X25519MLKEM768", "--config" }))
     assert(not table.concat(args, " "):find("fixture-", 1, true), "key reached argv")
     assert((provider == "ayuai") == vim.tbl_contains(args, "--fail"), "wrong provider curl options")
     assert((provider == "claude") == (table.concat(args, " "):find("anthropic-version:", 1, true) ~= nil), "wrong provider headers")
@@ -204,7 +204,7 @@ function tests.wake(count)
   assert(#wakes() == count, "wrong wake count")
   for _, wake in ipairs(wakes()) do
     assert(wake.body == "" and wake.header == 'header = "Authorization: Bearer fixture-ayuai"\n')
-    local args = vim.list_slice(wake.args, 6)
+    local args = vim.list_slice(wake.args, 9)
     assert(vim.deep_equal(args, { "--fail", "--silent", "--max-time", "5", "-X", "POST", "https://api.ayu.ai/v1/wake" }), "unexpected wake args")
   end
 end

@@ -58,7 +58,7 @@ if '-d' in args:
         linked = path.exists()
         body = path.read_text()
 mode = (root / 'response').read_text().splitlines()
-record = json.dumps(dict(args=args, header=header, body=body, linked=linked)) + '\n'
+record = json.dumps(dict(program=sys.argv[0], args=args, header=header, body=body, linked=linked)) + '\n'
 with (root / 'requests').open('a') as log:
     log.write(record)
 if args[-1].endswith('/wake'):
@@ -81,6 +81,9 @@ if len(mode) > 1:
 sys.exit(int(mode[0]))
 PY
 chmod +x "$root/bin/curl"
+mkdir "$root/pinned"
+ln -s "$root/bin/curl" "$root/pinned/curl"
+export MINUET_PINNED_CURL="$root/pinned/curl"
 printf 'success\n' >"$root/response"
 
 check_wrapper() {
@@ -100,11 +103,18 @@ check_wrapper() {
     printf 'untouched body\n' >"$root/body"
     "$interpreter" "$wrapper" -L -d "@$root/body" "$url" >/dev/null
   done
+  printf 'untouched body\n' >"$root/body"
+  status=0
+  MINUET_PINNED_CURL="$root/absent" "$interpreter" "$wrapper" -d "@$root/body" https://api.openai.com/v1/chat/completions >/dev/null 2>"$root/refusal" || status=$?
+  [[ "$status" == 2 && ! -e "$root/body" ]] && grep -q 'programs/curl.sh' "$root/refusal" || fail 'did not refuse without the pinned curl'
   python3 - <<'PY'
 import json, os
 from pathlib import Path
 records = [json.loads(line) for line in (Path(os.environ['TEST_ROOT']) / 'requests').read_text().splitlines()]
-assert len(records) == 3, 'refused host reached curl'
+assert len(records) == 3, 'refused request reached curl'
+for record in records:
+    assert record['program'].endswith('/pinned/curl'), 'wrong curl program'
+    assert record['args'][3:6] == ['--tlsv1.3', '--curves', 'X25519MLKEM768'], 'a weaker key exchange is allowed'
 headers = ['Authorization: Bearer fixture-ayuai', 'Authorization: Bearer fixture-openai', 'x-api-key: fixture-anthropic']
 for record, header in zip(records, headers):
     assert record['header'] == f'header = "{header}"\n'
