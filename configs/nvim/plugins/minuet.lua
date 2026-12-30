@@ -358,11 +358,10 @@ end
 local function transient_failure(out)
   if out.code == 28 then
     return true
-  elseif out.code == 22 then
-    local status = (out.stderr or ""):match("The requested URL returned error: (%d+)")
-    return status == "429" or status == "503"
   end
-  return false
+  -- the exit code of curl for an http error is 22 or 56
+  local status = (out.stderr or ""):match("The requested URL returned error: (%d+)")
+  return status == "429" or status == "503"
 end
 
 local function failure_reason(out)

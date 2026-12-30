@@ -46,7 +46,7 @@ local scenarios = {
   empty = { "7" },
   timeout = { "28" },
   busy = { "22", "curl: (22) The requested URL returned error: 503" },
-  limited = { "22", "curl: (22) The requested URL returned error: 429" },
+  limited = { "56", "curl: (56) The requested URL returned error: 429" },
 }
 local reasons = {
   refused = scenarios.refused[2], gateway = scenarios.gateway[2], wrapper = scenarios.wrapper[2],
