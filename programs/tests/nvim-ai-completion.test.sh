@@ -180,8 +180,12 @@ request() { send "$1"; check "finished($2, ${BASH_LINENO[0]})"; }
 provider_file="$XDG_STATE_HOME/nvim/ai-completion-provider"
 
 start
-check 'picker("openai,claude,ayuai", "gpt-6-luna", "ayuai")'
-check 'picker("openai,claude,ayuai", "AyuAi", "cancel")'
+check 'picker("ayuai,openai,claude", "AyuAi", "openai")'
+check 'picker("ayuai,openai,claude", "gpt-6-luna", "cancel")'
+stop
+
+start
+check 'picker("ayuai,openai,claude", "gpt-6-luna", "ayuai")'
 edit_code main.lua
 check 'reset("success")'
 insert cold
@@ -214,7 +218,7 @@ send '<Esc><Space>uo'
 stop
 
 start
-check 'picker("openai,claude,ayuai", "AyuAi")'
+check 'picker("ayuai,openai,claude", "AyuAi")'
 for provider in ayuai openai claude; do
   check "select(\"$provider\")"
   for file in .hidden/private.lua ignored.lua private.env unnamed; do
@@ -239,7 +243,7 @@ edit_code main.lua
 check 'reset("success")'
 insert
 check 'quiet_buffer(); manual_is_quiet()'
-check 'picker("openai,claude,ayuai", "AyuAi", "ayuai"); prime_git()'
+check 'picker("ayuai,openai,claude", "AyuAi", "ayuai"); prime_git()'
 request x 1
 check 'host("ayuai"); shown()'
 send '<C-c>'

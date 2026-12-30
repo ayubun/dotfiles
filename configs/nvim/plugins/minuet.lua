@@ -223,7 +223,20 @@ local function with_file_name(request)
 end
 
 -- in the tests of 2026-12-29 gpt-6-luna kept the code valid in 171 of 180 completions, and claude-haiku-5-5 in 165 of 180
+-- the first entry with a key is the default
 local providers = {
+  {
+    id = "ayuai", label = "AyuAi", host = "api.ayu.ai", key = "AYUAI_API_KEY", key_style = "bearer",
+    backend = "openai_fim_compatible", curl_args = { "--fail" }, wake = "https://api.ayu.ai/v1/wake", quiet_failures = true,
+    options = function()
+      return {
+        name = "AyuAi", model = "ayuai", end_point = "https://api.ayu.ai/v1/completions", stream = true,
+        template = { prompt = text_before, suffix = text_after },
+        optional = { max_tokens = 96, temperature = 0.2 },
+        transform = { with_file_name },
+      }
+    end,
+  },
   {
     id = "openai", label = "gpt-6-luna", host = "api.openai.com", key = "OPENAI_API_KEY", key_style = "bearer",
     backend = "openai",
@@ -243,18 +256,6 @@ local providers = {
         max_tokens = 128,
         optional = { thinking = { type = "disabled" } },
       })
-    end,
-  },
-  {
-    id = "ayuai", label = "AyuAi", host = "api.ayu.ai", key = "AYUAI_API_KEY", key_style = "bearer",
-    backend = "openai_fim_compatible", curl_args = { "--fail" }, wake = "https://api.ayu.ai/v1/wake", quiet_failures = true,
-    options = function()
-      return {
-        name = "AyuAi", model = "ayuai", end_point = "https://api.ayu.ai/v1/completions", stream = true,
-        template = { prompt = text_before, suffix = text_after },
-        optional = { max_tokens = 96, temperature = 0.2 },
-        transform = { with_file_name },
-      }
     end,
   },
 }
