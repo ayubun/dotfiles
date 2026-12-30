@@ -226,11 +226,11 @@ end
 -- the first entry with a key is the default
 local providers = {
   {
-    id = "ayuai", label = "AyuAI", host = "api.ayu.ai", key = "AYUAI_API_KEY", key_style = "bearer",
+    id = "ayuai", label = "Ayu AI", host = "api.ayu.ai", key = "AYUAI_API_KEY", key_style = "bearer",
     backend = "openai_fim_compatible", curl_args = { "--fail" }, wake = "https://api.ayu.ai/v1/wake", quiet_failures = true,
     options = function()
       return {
-        name = "AyuAI", model = "mellum2-12b-a2.5b-base", end_point = "https://api.ayu.ai/v1/completions", stream = true,
+        name = "Ayu AI", model = "mellum2-12b-a2.5b-base", end_point = "https://api.ayu.ai/v1/completions", stream = true,
         template = { prompt = text_before, suffix = text_after },
         optional = { max_tokens = 96, temperature = 0.2 },
         transform = { with_file_name },
