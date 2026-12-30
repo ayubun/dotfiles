@@ -1,6 +1,6 @@
 # dotfiles
 
-last verified: 2026-12-29
+last verified: 2026-12-30
 
 ## purpose
 
@@ -20,6 +20,7 @@ this repository owns machine bootstrap, shell setup, harness installation, and u
 - on ubuntu, `programs/ubuntu/memwatch.sh` installs a root `memwatch.service` each boot (coder root disks reset on restart). it runs `configs/memwatch/memwatch.bash`, which writes per-boot memory samples, low-memory snapshots, and kernel, systemd, and coder agent journal lines to `~/.local/state/memwatch/` (older boots gzipped, 30 days, 300 MB cap)
 - on ubuntu, `programs/ubuntu/voice-e2e-packages.sh` runs `~/ai-brain-discord/skills/testing-voice-call-end-to-end/host-packages.sh` by path each run, so the voice-e2e apt packages return after a root disk reset. it skips when ai-brain-discord is not cloned and fails when the repo exists but the script moved; rename both together
 - on ubuntu, `programs/ubuntu/grype.sh` installs a pinned grype to `/usr/bin` for the `nimbus` scanner of `ayubun/izumi`, which runs it on tsuki. it pins the sha-256 of each archive, so change `VERSION` and both hashes together. it uses no shared function, so it also runs directly, outside `install.sh`, and it downloads the public archive with plain `curl` and no github token
+- `programs/age.sh` installs one pinned age release to `/usr/local/bin` on mac and ubuntu, then removes the homebrew or apt copy, because the cron search order finds those first. it pins the sha-256 of each archive, so change `VERSION` and all three hashes together. it also runs directly, and it needs sudo when it installs. do not add `age` to a package list again: the ubuntu packages are too old to read a post-quantum identity. the updater does not run it, so a new pin reaches a machine only with `install.sh` or a direct run
 - on mac, `programs/mac/grype.sh` installs the homebrew formula `grype` for the same scanner on izumi. it is not in `programs/mac/packages.sh`, so it also runs directly without the other packages
 - on mac, `programs/mac/gui-path.sh` installs the `dev.ayu.gui-path` login agent, which runs `configs/gui-path/publish.bash` at login to publish the login shell `PATH` to launchd for gui apps such as t3 code
 - `scripts/` holds operator scripts that a human runs by hand; `install.sh` never runs them
