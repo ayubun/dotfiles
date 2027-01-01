@@ -230,7 +230,7 @@ local providers = {
     backend = "openai_fim_compatible", curl_args = { "--fail" }, wake = "https://api.ayu.ai/v1/wake", quiet_failures = true,
     options = function()
       return {
-        name = "Ayu AI", model = "mellum2-12b-a2.5b-base", end_point = "https://api.ayu.ai/v1/completions", stream = true,
+        name = "Ayu AI", model = "quark-12b-a2.5b-v0.8-nes", end_point = "https://api.ayu.ai/v1/completions", stream = true,
         template = { prompt = text_before, suffix = text_after },
         optional = { max_tokens = 96, temperature = 0.2 },
         transform = { with_file_name },

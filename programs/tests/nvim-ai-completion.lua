@@ -180,7 +180,7 @@ function tests.ayuai_body()
   local body = vim.json.decode(record.body)
   assert(body.filename == "main.lua", "missing base filename")
   assert(body.prompt == "local marker = 123" and body.suffix == "", "wrong FIM template text")
-  assert(body.model == "mellum2-12b-a2.5b-base" and body.stream and body.max_tokens == 96 and body.temperature == 0.2)
+  assert(body.model == "quark-12b-a2.5b-v0.8-nes" and body.stream and body.max_tokens == 96 and body.temperature == 0.2)
   assert(vim.tbl_contains(record.args, "--fail"))
 end
 
